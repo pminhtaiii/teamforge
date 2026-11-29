@@ -1,0 +1,109 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import request from "supertest";
+import { app } from "../../src/app.js";
+import { generateAccessToken } from "../../src/utils/jwt.js";
+import { postgresWorkspaceRepository } from "../../src/modules/workspaces/workspace.postgres.repository.js";
+import type {
+    Workspace,
+    WorkspaceMember,
+    WorkspaceWithRole
+} from "../../src/modules/workspaces/workspace.types.js";
+
+vi.mock(
+    "../../src/modules/workspaces/workspace.postgres.repository.js",
+    () => ({
+        postgresWorkspaceRepository: {
+            findById: vi.fn(),
+            findAllByUserId: vi.fn(),
+            findMembership: vi.fn(),
+            createWithOwner: vi.fn()
+        }
+    })
+)
+
+describe("Workspace HTTP API", () => {
+    const userId = "550e8400-e29b-41d4-a716-446655440000"
+    let token: string
+    beforeEach(() => {
+        vi.resetAllMocks()
+        vi.stubEnv("JWT_SECRET", "test-secret-key-for-unit-testing-only")
+        token = generateAccessToken(userId)
+    })
+    afterEach(() => {
+        vi.unstubAllEnvs()
+    })
+
+    it("should create a workspace successfully", async () => {
+        const input = {
+            name: "Backend"
+        }
+        const mockWorkspace: WorkspaceWithRole = {
+            id: "550e8400-e29b-41d4-a716-446655440001",
+            name: "Backend",
+            role: "owner",
+            createdAt: new Date()
+        }
+        vi.mocked(postgresWorkspaceRepository.createWithOwner).mockResolvedValue(mockWorkspace)
+        const response = await request(app).post("/workspaces").set("Authorization", `Bearer ${token}`).send(input)
+        expect(response.status).toBe(201)
+        expect(response.body.id).toBe(mockWorkspace.id)
+        expect(response.body.name).toBe(mockWorkspace.name)
+        expect(response.body.role).toBe(mockWorkspace.role)
+        expect(response.body.createdAt).toEqual(mockWorkspace.createdAt.toISOString())
+        expect(postgresWorkspaceRepository.createWithOwner).toHaveBeenCalledWith(input, userId)
+        expect(postgresWorkspaceRepository.createWithOwner).toHaveBeenCalledOnce()
+    })
+
+    it("should return 400 when workspace name is invalid", async () => {
+        const input = { name: "   " }
+        const response = await request(app).post("/workspaces").set("Authorization", `Bearer ${token}`).send(input)
+        expect(response.status).toBe(400)
+        expect(response.body.message).toBe("Validation failed")
+        expect(postgresWorkspaceRepository.createWithOwner).not.toHaveBeenCalled()
+    })
+
+    it("should return 401 when creating workspace without token", async () => {
+        const input = { name: "Backend" }
+        const response = await request(app).post("/workspaces").send(input)
+        expect(response.status).toBe(401)
+        expect(response.body.message).toBe("Authorization header is missing")
+        expect(postgresWorkspaceRepository.createWithOwner).not.toHaveBeenCalled()
+    })
+
+    it("should return workspaces for authenticated users", async () => {
+        const mockWorkspaces: WorkspaceWithRole[] = [
+            {
+                id: "550e8400-e29b-41d4-a716-446655440001",
+                name: "Backend",
+                role: "owner",
+                createdAt: new Date()
+            },
+            {
+                id: "550e8400-e29b-41d4-a716-446655440002",
+                name: "Frontend",
+                role: "member",
+                createdAt: new Date()
+            }
+        ]
+        vi.mocked(postgresWorkspaceRepository.findAllByUserId).mockResolvedValue(mockWorkspaces)
+        const response = await request(app).get("/workspaces").set("Authorization", `Bearer ${token}`)
+        expect(response.status).toBe(200)
+        expect(response.body).toEqual(
+            mockWorkspaces.map(workspace => ({
+                ...workspace,
+                createdAt: workspace.createdAt.toISOString()
+            }))
+        )
+        expect(postgresWorkspaceRepository.findAllByUserId).toHaveBeenCalledWith(userId)
+        expect(postgresWorkspaceRepository.findAllByUserId).toHaveBeenCalledOnce()
+    })
+
+    it("should return an empty array when user has no workspaces", async () => {
+        vi.mocked(postgresWorkspaceRepository.findAllByUserId).mockResolvedValue([])
+        const response = await request(app).get("/workspaces").set("Authorization", `Bearer ${token}`)
+        expect(response.status).toBe(200)
+        expect(response.body).toEqual([])
+        expect(postgresWorkspaceRepository.findAllByUserId).toHaveBeenCalledWith(userId)
+        expect(postgresWorkspaceRepository.findAllByUserId).toHaveBeenCalledOnce()
+    })
+})
