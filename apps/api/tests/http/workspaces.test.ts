@@ -130,5 +130,62 @@ describe("Workspace HTTP API", () => {
         vi.mocked(postgresWorkspaceRepository.findById).mockResolvedValue(mockWorkspace)
         vi.mocked(postgresWorkspaceRepository.findMembership).mockResolvedValue(mockMembership)
         const response = await request(app).get(`/workspaces/${workspaceId}`).set("Authorization", `Bearer ${token}`)
+        expect(response.status).toBe(200)
+        expect(response.body).toEqual({
+            ...mockWorkspace,
+            role: mockMembership.role,
+            createdAt: mockWorkspace.createdAt.toISOString()
+        })
+        expect(postgresWorkspaceRepository.findById).toHaveBeenCalledWith(workspaceId)
+        expect(postgresWorkspaceRepository.findMembership).toHaveBeenCalledWith(userId, workspaceId)
+        expect(postgresWorkspaceRepository.findById).toHaveBeenCalledOnce()
+        expect(postgresWorkspaceRepository.findMembership).toHaveBeenCalledOnce()
+    })
+
+    it("should return 400 when workspace ID is invalid", async () => {
+        const workspaceId = "invalid-id"
+        const response = await request(app).get(`/workspaces/${workspaceId}`).set("Authorization", `Bearer ${token}`)
+        expect(response.status).toBe(400)
+        expect(response.body.message).toBe("Validation failed")
+        expect(postgresWorkspaceRepository.findById).not.toHaveBeenCalled()
+        expect(postgresWorkspaceRepository.findMembership).not.toHaveBeenCalled()
+    })
+
+    it("should return 401 when accessing workspace without token", async () => {
+        const workspaceId = "550e8400-e29b-41d4-a716-446655440001"
+        const response = await request(app).get(`/workspaces/${workspaceId}`)
+        expect(response.status).toBe(401)
+        expect(response.body.message).toBe("Authorization header is missing")
+        expect(postgresWorkspaceRepository.findById).not.toHaveBeenCalled()
+        expect(postgresWorkspaceRepository.findMembership).not.toHaveBeenCalled()
+    })
+
+    it("should return 403 when user is not a workspace member", async () => {
+        const workspaceId = "550e8400-e29b-41d4-a716-446655440001"
+        const mockWorkspace: Workspace = {
+            id: workspaceId,
+            name: "Backend",
+            createdAt: new Date()
+        }
+        vi.mocked(postgresWorkspaceRepository.findById).mockResolvedValue(mockWorkspace)
+        vi.mocked(postgresWorkspaceRepository.findMembership).mockResolvedValue(undefined)
+        const response = await request(app).get(`/workspaces/${workspaceId}`).set("Authorization", `Bearer ${token}`)
+        expect(response.status).toBe(403)
+        expect(response.body.message).toBe("Access denied")
+        expect(postgresWorkspaceRepository.findById).toHaveBeenCalledWith(workspaceId)
+        expect(postgresWorkspaceRepository.findMembership).toHaveBeenCalledWith(userId, workspaceId)
+        expect(postgresWorkspaceRepository.findById).toHaveBeenCalledOnce()
+        expect(postgresWorkspaceRepository.findMembership).toHaveBeenCalledOnce()
+    })
+
+    it("should return 404 when workspace does not exist", async () => {
+        const workspaceId = "550e8400-e29b-41d4-a716-446655440001"
+        vi.mocked(postgresWorkspaceRepository.findById).mockResolvedValue(undefined)
+        const response = await request(app).get(`/workspaces/${workspaceId}`).set("Authorization", `Bearer ${token}`)
+        expect(response.status).toBe(404)
+        expect(response.body.message).toBe("Workspace not found")
+        expect(postgresWorkspaceRepository.findById).toHaveBeenCalledWith(workspaceId)
+        expect(postgresWorkspaceRepository.findById).toHaveBeenCalledOnce()
+        expect(postgresWorkspaceRepository.findMembership).not.toHaveBeenCalled()
     })
 })
