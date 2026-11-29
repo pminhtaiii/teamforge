@@ -14,6 +14,6 @@ app.get("/health", (_req, res) => {
 
 app.use("/issues", issueRouter)
 app.use("/auth", authRouter)
-app.use("/workspace", workspaceRouter)
+app.use("/workspaces", workspaceRouter)
 
 app.use(errorHandler)
