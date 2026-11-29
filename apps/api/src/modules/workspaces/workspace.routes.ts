@@ -1,0 +1,40 @@
+import { Router } from "express";
+import { requireAuth } from "../../middlewares/auth.middleware.js";
+import { AppError } from "../../utils/app-error.js";
+import { createWorkspaceService } from "./workspace.service.factory.js";
+import { postgresWorkspaceRepository } from "./workspace.postgres.repository.js";
+import {
+    createWorkspaceSchema,
+    workspaceParamsSchema
+} from "./workspace.schema.js";
+
+export const workspaceRouter = Router()
+
+const workspaceService = createWorkspaceService(postgresWorkspaceRepository)
+
+workspaceRouter.use(requireAuth)
+
+workspaceRouter.post("/", async (req, res) => {
+    const userId = req.userId
+    if (userId === undefined) {
+        throw new AppError("Unauthorized", 401)
+    }
+    const parsed = createWorkspaceSchema.safeParse(req.body)
+    if (!parsed.success) {
+        return res.status(400).json({
+            message: "Validation failed",
+            errors: parsed.error.issues
+        })
+    }
+    const result = await workspaceService.createWorkspace(parsed.data, userId)
+    return res.status(201).json(result)
+})
+
+workspaceRouter.get("/", async (req, res) => {
+    const userId = req.userId
+    if (userId === undefined) {
+        throw new AppError("Unauthorized", 401)
+    }
+    const result = await workspaceService.listWorkspaces(userId)
+    return res.status(200).json(result)
+})
