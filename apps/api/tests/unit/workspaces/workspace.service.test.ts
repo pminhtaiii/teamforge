@@ -82,4 +82,67 @@ describe("Workspace Service", () => {
         expect(repo.findAllByUserId).toHaveBeenCalledWith(userId)
         expect(repo.findAllByUserId).toHaveBeenCalledOnce()
     })
+
+    it.each(["owner", "admin", "member"] as const)(
+        "should allow %s to access workspace",
+        async (role) => {
+            const userId = "user-1"
+            const workspaceId = "workspace-1"
+            const mockWorkspace: Workspace = {
+                id: workspaceId,
+                name: "Backend",
+                createdAt: new Date()
+            }
+            const mockMembership: WorkspaceMember = {
+                userId,
+                workspaceId,
+                role,
+                createdAt: new Date()
+            }
+            vi.mocked(repo.findById).mockResolvedValue(mockWorkspace)
+            vi.mocked(repo.findMembership).mockResolvedValue(mockMembership)
+            const result = await service.getWorkspace(workspaceId, userId)
+            expect(result).toEqual({
+                ...mockWorkspace,
+                role: role
+            })
+            expect(repo.findById).toHaveBeenCalledWith(workspaceId)
+            expect(repo.findMembership).toHaveBeenCalledWith(userId, workspaceId)
+            expect(repo.findById).toHaveBeenCalledOnce()
+            expect(repo.findMembership).toHaveBeenCalledOnce()
+        }
+    )
+
+    it("should throw 404 when workspace does not exist", async () => {
+        const userId = "user-1"
+        const workspaceId = "workspace-1"
+        vi.mocked(repo.findById).mockResolvedValue(undefined)
+        await expect(service.getWorkspace(workspaceId, userId)).rejects.toMatchObject({
+            message: "Workspace not found",
+            statusCode: 404
+        })
+        expect(repo.findById).toHaveBeenCalledWith(workspaceId)
+        expect(repo.findById).toHaveBeenCalledOnce()
+        expect(repo.findMembership).not.toHaveBeenCalled()
+    })
+
+    it("should throw 403 when user is not a workspace member", async () => {
+        const userId = "user-1"
+        const workspaceId = "workspace-1"
+        const mockWorkspace: Workspace = {
+            id: workspaceId,
+            name: "Backend",
+            createdAt: new Date()
+        }
+        vi.mocked(repo.findById).mockResolvedValue(mockWorkspace)
+        vi.mocked(repo.findMembership).mockResolvedValue(undefined)
+        await expect(service.getWorkspace(workspaceId, userId)).rejects.toMatchObject({
+            message: "Access denied",
+            statusCode: 403
+        })
+        expect(repo.findById).toHaveBeenCalledWith(workspaceId)
+        expect(repo.findMembership).toHaveBeenCalledWith(userId, workspaceId)
+        expect(repo.findById).toHaveBeenCalledOnce()
+        expect(repo.findMembership).toHaveBeenCalledOnce()
+    })
 })
