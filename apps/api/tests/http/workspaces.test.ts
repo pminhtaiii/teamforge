@@ -106,4 +106,29 @@ describe("Workspace HTTP API", () => {
         expect(postgresWorkspaceRepository.findAllByUserId).toHaveBeenCalledWith(userId)
         expect(postgresWorkspaceRepository.findAllByUserId).toHaveBeenCalledOnce()
     })
+
+    it("should return 401 when listing workspaces without token", async () => {
+        const response = await request(app).get("/workspaces")
+        expect(response.status).toBe(401)
+        expect(response.body.message).toBe("Authorization header is missing")
+        expect(postgresWorkspaceRepository.findAllByUserId).not.toHaveBeenCalled()
+    })
+
+    it("should return workspace details for a member", async () => {
+        const workspaceId = "550e8400-e29b-41d4-a716-446655440001"
+        const mockWorkspace: Workspace = {
+            id: workspaceId,
+            name: "Backend",
+            createdAt: new Date()
+        }
+        const mockMembership: WorkspaceMember = {
+            userId,
+            workspaceId,
+            role: "member",
+            createdAt: new Date()
+        }
+        vi.mocked(postgresWorkspaceRepository.findById).mockResolvedValue(mockWorkspace)
+        vi.mocked(postgresWorkspaceRepository.findMembership).mockResolvedValue(mockMembership)
+        const response = await request(app).get(`/workspaces/${workspaceId}`).set("Authorization", `Bearer ${token}`)
+    })
 })
