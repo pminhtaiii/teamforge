@@ -38,3 +38,21 @@ describe("createWorkspaceSchema", () => {
         }
     )
 })
+
+describe("workspaceParamsSchema", () => {
+    it("should accept a valid workspace UUID", () => {
+        const input = {
+            id: "550e8400-e29b-41d4-a716-446655440000"
+        }
+        const result = workspaceParamsSchema.safeParse(input)
+        expect(result.success).toBe(true)
+        expect(result.data?.id).toBe(input.id)
+    })
+    
+    it.each([
+        { id: "invalid-id" },
+        {}
+    ])("should reject invalid workspace params %j", (input) => {
+        expect(workspaceParamsSchema.safeParse(input).success).toBe(false)
+    })
+}) 
