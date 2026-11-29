@@ -38,3 +38,19 @@ workspaceRouter.get("/", async (req, res) => {
     const result = await workspaceService.listWorkspaces(userId)
     return res.status(200).json(result)
 })
+
+workspaceRouter.get("/:id", async (req, res) => {
+    const userId = req.userId
+    if (userId === undefined) {
+        throw new AppError("Unauthorized", 401)
+    }
+    const parsed = workspaceParamsSchema.safeParse(req.params)
+    if (!parsed.success) {
+        return res.status(400).json({
+            message: "Validation failed",
+            errors: parsed.error.issues
+        })
+    }
+    const result = await workspaceService.getWorkspace(parsed.data.id, userId)
+    return res.status(200).json(result)
+})
