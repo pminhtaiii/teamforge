@@ -12,7 +12,8 @@ describe("requireWorkspacePermission", () => {
             findById: vi.fn(),
             findAllByUserId: vi.fn(),
             findMembership: vi.fn(),
-            createWithOwner: vi.fn()
+            createWithOwner: vi.fn(),
+            update: vi.fn()
         }
     })
 

@@ -1,6 +1,6 @@
 import { describe, it, expect, afterAll } from "vitest";
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { db, client } from "../../../src/db/client.js";
 import { users, workspaces, workspaceMembers } from "../../../src/db/schema.js";
 import { postgresWorkspaceRepository } from "../../../src/modules/workspaces/workspace.postgres.repository.js";
@@ -355,6 +355,82 @@ describe("Workspace Repository Integration", () => {
             expect(result).toEqual([])
         } finally {
             await db.delete(workspaces).where(eq(workspaces.name, workspaceName))
+        }
+    })
+
+    it("should update an existing workspace", async () => {
+        const workspaceId = randomUUID()
+        try {
+            await db.insert(workspaces).values({
+                id: workspaceId,
+                name: "Old Workspace"
+            })
+            const result = await postgresWorkspaceRepository.update(workspaceId, { name: "New Workspace" })
+            expect(result).not.toBeUndefined()
+            expect(result?.id).toBe(workspaceId)
+            expect(result?.name).toBe("New Workspace")
+            const response = await db.select().from(workspaces).where(eq(workspaces.id, workspaceId))
+            expect(response).toHaveLength(1)
+            expect(response[0]?.name).toBe("New Workspace")
+        } finally {
+            await db.delete(workspaces).where(eq(workspaces.id, workspaceId))
+        }
+    })
+
+    it("should return undefined when updating a non-existent workspace", async () => {
+        const workspaceId = randomUUID()
+        const result = await postgresWorkspaceRepository.update(workspaceId, { name: "New Workspace" })
+        expect(result).toBeUndefined()
+    })
+
+    it("should preserve id and createdAt when updating workspace", async () => {
+        const workspaceId = randomUUID()
+        const createdAt = new Date("2026-01-01T00:00:00.000Z")
+        try {
+            await db.insert(workspaces).values({
+                id: workspaceId,
+                name: "Old Workspace",
+                createdAt: createdAt
+            })
+            const result = await postgresWorkspaceRepository.update(workspaceId, { name: "New Workspace" })
+            expect(result?.name).toBe("New Workspace")
+            expect(result?.id).toBe(workspaceId)
+            expect(result?.createdAt).toEqual(createdAt)
+        } finally {
+            await db.delete(workspaces).where(eq(workspaces.id, workspaceId))
+        }
+    })
+
+    it("should not affect other workspaces when updating a workspace", async () => {
+        const workspaceId1 = randomUUID()
+        const workspaceId2 = randomUUID()
+        try {
+            await db.insert(workspaces).values([
+                {
+                    id: workspaceId1,
+                    name: "Old Workspace A"
+                },
+                {
+                    id: workspaceId2,
+                    name: "Old Workspace B"
+                }
+            ])
+            const updatedWorkspace = await postgresWorkspaceRepository.update(
+                workspaceId1,
+                { name: "New Workspace A" }
+            )
+            expect(updatedWorkspace).toBeDefined()
+            expect(updatedWorkspace?.id).toBe(workspaceId1)
+            expect(updatedWorkspace?.name).toBe("New Workspace A")
+            const result = await db.select()
+                .from(workspaces)
+                .where(eq(workspaces.id, workspaceId2))
+            expect(result).toHaveLength(1)
+            expect(result[0]?.id).toBe(workspaceId2)
+            expect(result[0]?.name).toBe("Old Workspace B")
+        } finally {
+            await db.delete(workspaces)
+                .where(inArray(workspaces.id, [workspaceId1, workspaceId2]))
         }
     })
 })
