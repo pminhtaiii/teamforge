@@ -20,3 +20,7 @@ export interface CreateWorkspaceInput {
 export interface WorkspaceWithRole extends Workspace {
     role: WorkspaceRole;
 }
+
+export interface UpdateWorkspaceInput {
+    name: string;
+}

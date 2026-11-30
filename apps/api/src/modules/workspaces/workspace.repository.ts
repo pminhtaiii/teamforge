@@ -1,7 +1,7 @@
 import { db } from "../../db/client.js";
 import { workspaces, workspaceMembers } from "../../db/schema.js";
 import { eq, and } from "drizzle-orm";
-import type { Workspace, WorkspaceWithRole, WorkspaceMember, CreateWorkspaceInput } from "./workspace.types.js";
+import type { Workspace, WorkspaceWithRole, WorkspaceMember, CreateWorkspaceInput, UpdateWorkspaceInput } from "./workspace.types.js";
 
 export async function findWorkspaceById(workspaceId: string): Promise<Workspace | undefined> {
     const result = await db.select().from(workspaces).where(eq(workspaces.id, workspaceId)).limit(1)
@@ -49,4 +49,9 @@ export async function createWorkspaceWithOwner(input: CreateWorkspaceInput, owne
             role: "owner" as const
         }
     })
+}
+
+export async function updateWorkspace(workspaceId: string, input: UpdateWorkspaceInput): Promise<Workspace | undefined> {
+    const result = await db.update(workspaces).set({ name: input.name }).where(eq(workspaces.id, workspaceId)).returning()
+    return result[0]
 }
