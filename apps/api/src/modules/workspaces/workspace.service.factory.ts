@@ -3,18 +3,22 @@ import type {
 } from "./workspace.repository.interface.js";
 import type {
     CreateWorkspaceInput,
-    WorkspaceWithRole
+    WorkspaceWithRole,
+    UpdateWorkspaceInput
 } from "./workspace.types.js";
 import { AppError } from "../../utils/app-error.js";
+import { requireWorkspacePermission } from "./workspace.authorization.js";
 
 export function createWorkspaceService(repo: WorkspaceRepository) {
     return {
         async createWorkspace(input: CreateWorkspaceInput, userId: string): Promise<WorkspaceWithRole> {
             return await repo.createWithOwner(input, userId)
         },
+
         async listWorkspaces(userId: string): Promise<WorkspaceWithRole[]> {
             return await repo.findAllByUserId(userId)
         },
+
         async getWorkspace(workspaceId: string, userId: string): Promise<WorkspaceWithRole> {
             const workspace = await repo.findById(workspaceId)
             if (workspace === undefined) {
@@ -26,6 +30,22 @@ export function createWorkspaceService(repo: WorkspaceRepository) {
             }
             return {
                 ...workspace,
+                role: membership.role
+            }
+        },
+
+        async updateWorkspace(workspaceId: string, userId: string, input: UpdateWorkspaceInput): Promise<WorkspaceWithRole> {
+            const workspace = await repo.findById(workspaceId)
+            if (workspace === undefined) {
+                throw new AppError("Workspace not found", 404)
+            }
+            const membership = await requireWorkspacePermission(repo, userId, workspaceId, "workspace:update")
+            const result = await repo.update(workspaceId, input)
+            if (result === undefined) {
+                throw new AppError("Workspace not found", 404)
+            }
+            return {
+                ...result,
                 role: membership.role
             }
         }
