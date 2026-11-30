@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
 import {
     createWorkspaceSchema,
-    workspaceParamsSchema
+    workspaceParamsSchema,
+    updateWorkspaceSchema
 } from "../../../src/modules/workspaces/workspace.schema.js";
 
 describe("createWorkspaceSchema", () => {
@@ -56,3 +57,46 @@ describe("workspaceParamsSchema", () => {
         expect(workspaceParamsSchema.safeParse(input).success).toBe(false)
     })
 }) 
+
+describe("updateWorkspaceSchema", () => {
+    it("should accept valid update workspace input", () => {
+        const input = {
+            name: "New Workspace"
+        }
+        const result = updateWorkspaceSchema.safeParse(input)
+        expect(result.success).toBe(true)
+        expect(result.data?.name).toBe("New Workspace")
+    })
+
+    it("should trim workspace name", () => {
+        const input = {
+            name: "  Backend  "
+        }
+        const result = updateWorkspaceSchema.safeParse(input)
+        expect(result.success).toBe(true)
+        expect(result.data?.name).toBe("Backend")
+    })
+
+    it.each([
+        { name: "" },
+        { name: "   " },
+        { name: "a".repeat(101) },
+        {},
+        { name: 123 }
+    ])("should reject invalid input %j", (input) => {
+        const result = updateWorkspaceSchema.safeParse(input)
+        expect(result.success).toBe(false)
+    })
+
+    it.each([1, 100])(
+        "should accept workspace name with length %i", 
+        (length) => {
+            const input = {
+                name: "a".repeat(length)
+            }
+            const result = updateWorkspaceSchema.safeParse(input)
+            expect(result.success).toBe(true)
+            expect(result.data?.name).toHaveLength(length)   
+        }
+    )
+})
