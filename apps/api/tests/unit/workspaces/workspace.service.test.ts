@@ -4,8 +4,10 @@ import type { WorkspaceRepository } from "../../../src/modules/workspaces/worksp
 import type {
     Workspace,
     WorkspaceMember,
-    WorkspaceWithRole
+    WorkspaceWithRole, 
+    UpdateWorkspaceInput
 } from "../../../src/modules/workspaces/workspace.types.js";
+import { UpdateIssueInput } from "../../../src/modules/issues/issue.types.js";
 
 describe("Workspace Service", () => {
     let repo: WorkspaceRepository
@@ -145,5 +147,75 @@ describe("Workspace Service", () => {
         expect(repo.findMembership).toHaveBeenCalledWith(userId, workspaceId)
         expect(repo.findById).toHaveBeenCalledOnce()
         expect(repo.findMembership).toHaveBeenCalledOnce()
+    })
+
+    it.each(["owner", "admin"] as const)(
+        "should allow %s to update workspace",
+        async (role) => {
+            const userId = "user-1"
+            const workspaceId = "workspace-1"
+            const mockWorkspace: Workspace = {
+                id: workspaceId,
+                name: "Backend",
+                createdAt: new Date()
+            }
+            const mockMembership: WorkspaceMember = {
+                userId,
+                workspaceId,
+                role,
+                createdAt: new Date()
+            }
+            const updatedWorkspace: Workspace = {
+                ...mockWorkspace,
+                name: "New Workspace"
+            }
+            const input: UpdateWorkspaceInput = {
+                name: "New Workspace"
+            }
+            vi.mocked(repo.findById).mockResolvedValue(mockWorkspace)
+            vi.mocked(repo.findMembership).mockResolvedValue(mockMembership)
+            vi.mocked(repo.update).mockResolvedValue(updatedWorkspace)
+            const result = await service.updateWorkspace(workspaceId, userId, input)
+            expect(result).toEqual({
+                ...updatedWorkspace,
+                role
+            })
+            expect(repo.findById).toHaveBeenCalledOnce()
+            expect(repo.findMembership).toHaveBeenCalledOnce()
+            expect(repo.update).toHaveBeenCalledOnce()
+            expect(repo.findById).toHaveBeenCalledWith(workspaceId)
+            expect(repo.findMembership).toHaveBeenCalledWith(userId, workspaceId)
+            expect(repo.update).toHaveBeenCalledWith(workspaceId, input)
+        }
+    )
+
+    it("should deny member from updating workspace", async () => {
+        const userId = "user-1"
+        const workspaceId = "workspace-1"
+        const mockWorkspace: Workspace = {
+            id: workspaceId,
+            name: "Backend",
+            createdAt: new Date()
+        }
+        const mockMembership: WorkspaceMember = {
+            userId,
+            workspaceId,
+            role: "member",
+            createdAt: new Date()
+        }
+        const input: UpdateWorkspaceInput = {
+            name: "New Workspace"
+        }
+        vi.mocked(repo.findById).mockResolvedValue(mockWorkspace)
+        vi.mocked(repo.findMembership).mockResolvedValue(mockMembership)
+        await expect(service.updateWorkspace(workspaceId, userId, input)).rejects.toMatchObject({
+            message: "Insufficient permissions",
+            statusCode: 403
+        })
+        expect(repo.findById).toHaveBeenCalledWith(workspaceId)
+        expect(repo.findById).toHaveBeenCalledOnce()
+        expect(repo.findMembership).toHaveBeenCalledWith(userId, workspaceId)
+        expect(repo.findMembership).toHaveBeenCalledOnce()
+        expect(repo.update).not.toHaveBeenCalled()
     })
 })
