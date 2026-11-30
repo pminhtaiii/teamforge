@@ -291,4 +291,33 @@ describe("Workspace Service", () => {
         expect(repo.update).toHaveBeenCalledWith(workspaceId, input)
         expect(repo.update).toHaveBeenCalledOnce()
     })
+
+    it("should propagate repository error when updating workspace", async () => {
+        const userId = "user-1"
+        const workspaceId = "workspace-1"
+        const input: UpdateWorkspaceInput = {
+            name: "New Workspace"
+        }
+        const mockWorkspace: Workspace = {
+            id: workspaceId,
+            name: "Backend",
+            createdAt: new Date()
+        }
+        const mockMembership: WorkspaceMember = {
+            userId,
+            workspaceId,
+            role: "owner",
+            createdAt: new Date()
+        }
+        const error = new Error("Database error")
+        vi.mocked(repo.findById).mockResolvedValue(mockWorkspace)
+        vi.mocked(repo.findMembership).mockResolvedValue(mockMembership)
+        vi.mocked(repo.update).mockRejectedValue(error)
+        await expect(service.updateWorkspace(workspaceId, userId, input)).rejects.toBe(error)
+        expect(repo.findById).toHaveBeenCalledOnce()
+        expect(repo.findById).toHaveBeenCalledWith(workspaceId)
+        expect(repo.findMembership).toHaveBeenCalledOnce()
+        expect(repo.findMembership).toHaveBeenCalledWith(userId, workspaceId)
+        expect(repo.findMembership).toHaveBeenCalledOnce
+    })
 })
