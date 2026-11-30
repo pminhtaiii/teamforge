@@ -7,3 +7,7 @@ export const createWorkspaceSchema = z.object({
 export const workspaceParamsSchema = z.object({
     id: z.string().trim().uuid()
 })
+
+export const updateWorkspaceSchema = z.object({
+    name: z.string().trim().min(1).max(100)
+})
