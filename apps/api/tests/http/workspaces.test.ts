@@ -285,4 +285,64 @@ describe("Workspace HTTP API", () => {
         expect(postgresWorkspaceRepository.findMembership).not.toHaveBeenCalled()
         expect(postgresWorkspaceRepository.update).not.toHaveBeenCalled()
     })
+
+    it("should return 400 when workspace id is invalid", async () => {
+        const workspaceId = "invalid-id"
+        const response = await request(app).patch(`/workspaces/${workspaceId}`).set("Authorization", `Bearer ${token}`).send({ name: "New Workspace" })
+        expect(response.status).toBe(400)
+        expect(response.body.message).toBe("Validation failed")
+        expect(postgresWorkspaceRepository.findById).not.toHaveBeenCalled()
+        expect(postgresWorkspaceRepository.findMembership).not.toHaveBeenCalled()
+        expect(postgresWorkspaceRepository.update).not.toHaveBeenCalled()
+    })
+
+    it("should return 400 when update workspace body is invalid", async () => {
+        const workspaceId = "550e8400-e29b-41d4-a716-446655440001"
+        const response = await request(app).patch(`/workspaces/${workspaceId}`).set("Authorization", `Bearer ${token}`).send({ name: " " })
+        expect(response.status).toBe(400)
+        expect(response.body.message).toBe("Validation failed")
+        expect(postgresWorkspaceRepository.findById).not.toHaveBeenCalled()
+        expect(postgresWorkspaceRepository.findMembership).not.toHaveBeenCalled()
+        expect(postgresWorkspaceRepository.update).not.toHaveBeenCalled()
+    })
+
+    it("should return 401 when updating workspace without access token", async () => {
+        const workspaceId = "550e8400-e29b-41d4-a716-446655440001"
+        const response = await request(app).patch(`/workspaces/${workspaceId}`).send({ name: "New Workspace" })
+        expect(response.status).toBe(401)
+        expect(response.body.message).toBe("Authorization header is missing")
+        expect(postgresWorkspaceRepository.findById).not.toHaveBeenCalled()
+        expect(postgresWorkspaceRepository.findMembership).not.toHaveBeenCalled()
+        expect(postgresWorkspaceRepository.update).not.toHaveBeenCalled()
+    })
+
+    it("should return 500 when repository fails to update workspace", async () => {
+        const workspaceId = "550e8400-e29b-41d4-a716-446655440001"
+        const mockWorkspace: Workspace = {
+            id: workspaceId,
+            name: "Old Workspace",
+            createdAt: new Date()
+        }
+        const mockMembership: WorkspaceMember = {
+            userId,
+            workspaceId,
+            role: "owner",
+            createdAt: new Date()
+        }
+        const error = new Error("Database error")
+        vi.mocked(postgresWorkspaceRepository.findById).mockResolvedValue(mockWorkspace)
+        vi.mocked(postgresWorkspaceRepository.findMembership).mockResolvedValue(mockMembership)
+        vi.mocked(postgresWorkspaceRepository.update).mockRejectedValue(error)
+        const response = await request(app).patch(`/workspaces/${workspaceId}`).set("Authorization", `Bearer ${token}`).send({ name: "New Workspace" })
+        expect(response.status).toBe(500)
+        expect(response.body.message).toBe("Internal Server Error")
+        expect(postgresWorkspaceRepository.findById).toHaveBeenCalledWith(workspaceId)
+        expect(postgresWorkspaceRepository.findById).toHaveBeenCalledOnce()
+        expect(postgresWorkspaceRepository.findMembership).toHaveBeenCalledWith(userId, workspaceId)
+        expect(postgresWorkspaceRepository.findMembership).toHaveBeenCalledOnce()
+        expect(postgresWorkspaceRepository.update).toHaveBeenCalledWith(workspaceId, {
+            name: "New Workspace"
+        })
+        expect(postgresWorkspaceRepository.update).toHaveBeenCalledOnce()
+    })
 })
