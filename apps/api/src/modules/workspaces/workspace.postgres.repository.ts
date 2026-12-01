@@ -4,7 +4,8 @@ import {
     findWorkspacesByUserId,
     findMembership,
     createWorkspaceWithOwner,
-    updateWorkspace
+    updateWorkspace,
+    findWorkspaceMembers
 } from "./workspace.repository.js";
 
 export const postgresWorkspaceRepository: WorkspaceRepository = {
@@ -12,5 +13,6 @@ export const postgresWorkspaceRepository: WorkspaceRepository = {
     findAllByUserId: findWorkspacesByUserId,
     findMembership,
     createWithOwner: createWorkspaceWithOwner,
-    update: updateWorkspace
+    update: updateWorkspace,
+    findMembers: findWorkspaceMembers
 }

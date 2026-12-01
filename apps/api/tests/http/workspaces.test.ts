@@ -17,7 +17,8 @@ vi.mock(
             findAllByUserId: vi.fn(),
             findMembership: vi.fn(),
             createWithOwner: vi.fn(),
-            update: vi.fn()
+            update: vi.fn(),
+            findMembers: vi.fn()
         }
     })
 )

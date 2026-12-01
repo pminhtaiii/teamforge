@@ -24,3 +24,11 @@ export interface WorkspaceWithRole extends Workspace {
 export interface UpdateWorkspaceInput {
     name: string;
 }
+
+export interface WorkspaceMemberDetail {
+    userId: string;
+    name: string;
+    email: string;
+    role: WorkspaceRole;
+    createdAt: Date;
+}

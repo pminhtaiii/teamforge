@@ -1,7 +1,7 @@
 import { db } from "../../db/client.js";
-import { workspaces, workspaceMembers } from "../../db/schema.js";
+import { workspaces, workspaceMembers, users } from "../../db/schema.js";
 import { eq, and } from "drizzle-orm";
-import type { Workspace, WorkspaceWithRole, WorkspaceMember, CreateWorkspaceInput, UpdateWorkspaceInput } from "./workspace.types.js";
+import type { Workspace, WorkspaceWithRole, WorkspaceMember, CreateWorkspaceInput, UpdateWorkspaceInput, WorkspaceMemberDetail } from "./workspace.types.js";
 
 export async function findWorkspaceById(workspaceId: string): Promise<Workspace | undefined> {
     const result = await db.select().from(workspaces).where(eq(workspaces.id, workspaceId)).limit(1)
@@ -54,4 +54,15 @@ export async function createWorkspaceWithOwner(input: CreateWorkspaceInput, owne
 export async function updateWorkspace(workspaceId: string, input: UpdateWorkspaceInput): Promise<Workspace | undefined> {
     const result = await db.update(workspaces).set({ name: input.name }).where(eq(workspaces.id, workspaceId)).returning()
     return result[0]
+}
+
+export async function findWorkspaceMembers(workspaceId: string): Promise<WorkspaceMemberDetail[]> {
+    const result = await db.select({
+        userId: users.id,
+        name: users.name,
+        email: users.email,
+        role: workspaceMembers.role,
+        createdAt: workspaceMembers.createdAt
+    }).from(workspaceMembers).innerJoin(users, eq(workspaceMembers.userId, users.id)).where(eq(workspaceMembers.workspaceId, workspaceId))
+    return result
 }

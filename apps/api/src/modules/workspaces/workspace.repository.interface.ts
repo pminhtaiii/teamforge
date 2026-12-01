@@ -3,13 +3,15 @@ import type {
     WorkspaceWithRole,
     WorkspaceMember,
     CreateWorkspaceInput,
-    UpdateWorkspaceInput
+    UpdateWorkspaceInput,
+    WorkspaceMemberDetail
 } from "./workspace.types.js";
 
 export interface WorkspaceRepository {
     findById(workspaceId: string): Promise<Workspace | undefined>;
     findAllByUserId(userId: string): Promise<WorkspaceWithRole[]>;
     findMembership(userId: string, workspaceId: string): Promise<WorkspaceMember | undefined>
+    findMembers(workspaceId: string): Promise<WorkspaceMemberDetail[]>;
     createWithOwner(input: CreateWorkspaceInput, ownerId: string): Promise<WorkspaceWithRole>;
     update(workspaceId: string, input: UpdateWorkspaceInput): Promise<Workspace | undefined>
 }

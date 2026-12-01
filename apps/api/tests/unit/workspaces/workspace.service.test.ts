@@ -19,7 +19,8 @@ describe("Workspace Service", () => {
             findAllByUserId: vi.fn(),
             findMembership: vi.fn(),
             createWithOwner: vi.fn(),
-            update: vi.fn()
+            update: vi.fn(),
+            findMembers: vi.fn()
         }
         service = createWorkspaceService(repo)
     })
