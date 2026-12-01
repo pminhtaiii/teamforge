@@ -5,7 +5,8 @@ import type {
     Workspace,
     WorkspaceMember,
     WorkspaceWithRole, 
-    UpdateWorkspaceInput
+    UpdateWorkspaceInput,
+    WorkspaceMemberDetail
 } from "../../../src/modules/workspaces/workspace.types.js";
 import { UpdateIssueInput } from "../../../src/modules/issues/issue.types.js";
 
@@ -320,5 +321,133 @@ describe("Workspace Service", () => {
         expect(repo.findMembership).toHaveBeenCalledOnce()
         expect(repo.findMembership).toHaveBeenCalledWith(userId, workspaceId)
         expect(repo.findMembership).toHaveBeenCalledOnce
+    })
+
+    it.each(["owner", "admin", "member"] as const)(
+        "should allow %s to list workspace members",
+        async (role) => {
+            const userId = "user-1"
+            const workspaceId = "workspace-1"
+            const mockWorkspace: Workspace = {
+                id: workspaceId,
+                name: "Backend",
+                createdAt: new Date()
+            }
+            const mockMembership: WorkspaceMember = {
+                userId,
+                workspaceId,
+                role,
+                createdAt: new Date()
+            }
+            const mockMembers: WorkspaceMemberDetail[] = [
+                {
+                    userId,
+                    name: "Alice",
+                    email: "alice@test.com",
+                    role,
+                    createdAt: new Date()
+                }
+            ]
+            vi.mocked(repo.findById).mockResolvedValue(mockWorkspace)
+            vi.mocked(repo.findMembership).mockResolvedValue(mockMembership)
+            vi.mocked(repo.findMembers).mockResolvedValue(mockMembers)
+            const result = await service.listMembers(workspaceId, userId)
+            expect(result).toEqual(mockMembers)
+            expect(repo.findById).toHaveBeenCalledWith(workspaceId)
+            expect(repo.findById).toHaveBeenCalledOnce()
+            expect(repo.findMembership).toHaveBeenCalledWith(userId, workspaceId)
+            expect(repo.findMembership).toHaveBeenCalledOnce()
+            expect(repo.findMembers).toHaveBeenCalledWith(workspaceId)
+            expect(repo.findMembers).toHaveBeenCalledOnce()
+        }
+    )
+
+    it("should deny non-member from listing workspace", async () => {
+        const userId = "user-1"
+        const workspaceId = "workspace-1"
+        const mockWorkspace: Workspace = {
+            id: workspaceId,
+            name: "Backend",
+            createdAt: new Date()
+        }
+        vi.mocked(repo.findById).mockResolvedValue(mockWorkspace)
+        vi.mocked(repo.findMembership).mockResolvedValue(undefined)
+        await expect(service.listMembers(workspaceId, userId)).rejects.toMatchObject({
+            message: "Access denied",
+            statusCode: 403
+        })
+        expect(repo.findById).toHaveBeenCalledWith(workspaceId)
+        expect(repo.findById).toHaveBeenCalledOnce()
+        expect(repo.findMembership).toHaveBeenCalledWith(userId, workspaceId)
+        expect(repo.findMembership).toHaveBeenCalledOnce()
+        expect(repo.findMembers).not.toHaveBeenCalled()
+    })
+
+    it("should throw 404 when listing members of a non-existent workspace", async () => {
+        const userId = "user-1"
+        const workspaceId = "workspace-1"
+        vi.mocked(repo.findById).mockResolvedValue(undefined)
+        await expect(service.listMembers(workspaceId, userId)).rejects.toMatchObject({
+            message: "Workspace not found",
+            statusCode: 404
+        })
+        expect(repo.findById).toHaveBeenCalledWith(workspaceId)
+        expect(repo.findById).toHaveBeenCalledOnce()
+        expect(repo.findMembership).not.toHaveBeenCalled()
+        expect(repo.findMembers).not.toHaveBeenCalled()
+    })
+
+    it("should return an empty array when repository returns no members", async () => {
+        const userId = "user-1"
+        const workspaceId = "workspace-1"
+        const mockWorkspace: Workspace = {
+            id: workspaceId,
+            name: "Backend",
+            createdAt: new Date()
+        }
+        const mockMembership: WorkspaceMember = {
+            userId,
+            workspaceId,
+            role: "owner",
+            createdAt: new Date()
+        }
+        vi.mocked(repo.findById).mockResolvedValue(mockWorkspace)
+        vi.mocked(repo.findMembership).mockResolvedValue(mockMembership)
+        vi.mocked(repo.findMembers).mockResolvedValue([])
+        const result = await service.listMembers(workspaceId, userId)
+        expect(result).toEqual([])
+        expect(repo.findById).toHaveBeenCalledWith(workspaceId)
+        expect(repo.findById).toHaveBeenCalledOnce()
+        expect(repo.findMembership).toHaveBeenCalledWith(userId, workspaceId)
+        expect(repo.findMembership).toHaveBeenCalledOnce()
+        expect(repo.findMembers).toHaveBeenCalledWith(workspaceId)
+        expect(repo.findMembers).toHaveBeenCalledOnce()
+    })
+
+    it("should propagate repository error when listing workspace members", async () => {
+        const userId = "user-1"
+        const workspaceId = "workspace-1"
+        const mockWorkspace: Workspace = {
+            id: workspaceId,
+            name: "Backend",
+            createdAt: new Date()
+        }
+        const mockMembership: WorkspaceMember = {
+            userId,
+            workspaceId,
+            role: "owner",
+            createdAt: new Date()
+        }
+        const error = new Error("Database error")
+        vi.mocked(repo.findById).mockResolvedValue(mockWorkspace)
+        vi.mocked(repo.findMembership).mockResolvedValue(mockMembership)
+        vi.mocked(repo.findMembers).mockRejectedValue(error)
+        await expect(service.listMembers(workspaceId, userId)).rejects.toBe(error)
+        expect(repo.findById).toHaveBeenCalledWith(workspaceId)
+        expect(repo.findById).toHaveBeenCalledOnce()
+        expect(repo.findMembership).toHaveBeenCalledWith(userId, workspaceId)
+        expect(repo.findMembership).toHaveBeenCalledOnce()
+        expect(repo.findMembers).toHaveBeenCalledWith(workspaceId)
+        expect(repo.findMembers).toHaveBeenCalledOnce()
     })
 })
