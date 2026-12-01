@@ -433,4 +433,161 @@ describe("Workspace Repository Integration", () => {
                 .where(inArray(workspaces.id, [workspaceId1, workspaceId2]))
         }
     })
+
+    it("should return all members with user details", async () => {
+        const userId1 = randomUUID()
+        const userId2 = randomUUID()
+        const workspaceId = randomUUID()
+        try {
+            await db.insert(users).values([
+                {
+                    id: userId1,
+                    name: "Alice",
+                    email: `alice-${userId1}@test.com`,
+                    passwordHash: "fake-hash"
+                },
+                {
+                    id: userId2,
+                    name: "Bob",
+                    email: `bob-${userId2}@test.com`,
+                    passwordHash: "fake-hash"
+                }
+            ])
+            await db.insert(workspaces).values({
+                id: workspaceId,
+                name: "Old Workspace"
+            })
+            await db.insert(workspaceMembers).values([
+                {
+                    userId: userId1,
+                    workspaceId,
+                    role: "owner"
+                },
+                {
+                    userId: userId2,
+                    workspaceId,
+                    role: "member"
+                }
+            ])
+            const result = await postgresWorkspaceRepository.findMembers(workspaceId)
+            expect(result).toHaveLength(2)
+            const owner = result.find(member => member.userId === userId1)
+            const member = result.find(member => member.userId === userId2)
+            expect(owner).toBeDefined()
+            expect(owner?.userId).toBe(userId1)
+            expect(owner?.name).toBe("Alice")
+            expect(owner?.email).toBe(`alice-${userId1}@test.com`)
+            expect(owner?.role).toBe("owner")
+            expect(member).toBeDefined()
+            expect(member?.name).toBe("Bob")
+            expect(member?.userId).toBe(userId2)
+            expect(member?.email).toBe(`bob-${userId2}@test.com`)
+            expect(member?.role).toBe("member")
+        } finally {
+            await db.delete(workspaces).where(eq(workspaces.id, workspaceId))
+            await db.delete(users).where(inArray(users.id, [userId1, userId2]))
+        }
+    })
+
+    it("should not return members from other workspaces", async () => {
+        const userId1 = randomUUID()
+        const userId2 = randomUUID()
+        const userId3 = randomUUID()
+        const workspaceIdA = randomUUID()
+        const workspaceIdB = randomUUID()
+        try {
+            await db.insert(users).values([
+                {
+                    id: userId1,
+                    name: "Alice",
+                    email: `alice-${userId1}@test.com`,
+                    passwordHash: "fake-hash"
+                },
+                {
+                    id: userId2,
+                    name: "Bob",
+                    email: `bob-${userId2}@test.com`,
+                    passwordHash: "fake-hash"
+                }, 
+                {
+                    id: userId3,
+                    name: "Tai",
+                    email: `tai-${userId3}@test.com`,
+                    passwordHash: "fake-hash"
+                }
+            ])
+            await db.insert(workspaces).values([
+                {
+                    id: workspaceIdA,
+                    name: "Old Workspace"
+                }, 
+                {
+                    id: workspaceIdB,
+                    name: "Old Workspace"
+                }
+            ])
+            await db.insert(workspaceMembers).values([
+                {
+                    userId: userId1,
+                    workspaceId: workspaceIdA,
+                    role: "owner"
+                },
+                {
+                    userId: userId2,
+                    workspaceId: workspaceIdA,
+                    role: "member"
+                },
+                {
+                    userId: userId3,
+                    workspaceId: workspaceIdB,
+                    role: "owner"
+                }
+            ])
+            const result = await postgresWorkspaceRepository.findMembers(workspaceIdA)
+            expect(result).toHaveLength(2)
+            expect(result.some(member => member.userId === userId1)).toBe(true)
+            expect(result.some(member => member.userId === userId2)).toBe(true)
+            expect(result.some(member => member.userId === userId3)).toBe(false)
+        } finally {
+            await db.delete(workspaces).where(inArray(workspaces.id, [workspaceIdA, workspaceIdB]))
+            await db.delete(users).where(inArray(users.id, [userId1, userId2, userId3]))
+        }
+    })
+
+    it("should return an empty array when workspace has no members", async () => {
+        const workspaceId = randomUUID()
+        try {
+            await db.insert(workspaces).values({
+                id: workspaceId,
+                name: "Old Workspace"
+            })
+            const result = await postgresWorkspaceRepository.findMembers(workspaceId)
+            expect(result).toEqual([])
+        } finally {
+            await db.delete(workspaces).where(eq(workspaces.id, workspaceId))
+        }
+    })
+
+    it("should not expose passwordHash in member details", async () => {
+        const userId = randomUUID()
+        const workspaceId = randomUUID()
+
+        try {
+            await db.insert(users).values({
+                id: userId,
+                name: "Alice",
+                email: `alice-${userId}@test.com`,
+                passwordHash: "fake-hash"
+            })
+            await db.insert(workspaces).values({
+                id: workspaceId,
+                name: "Old Workspace"
+            })
+            await db.insert(workspaceMembers).values({
+                userId: userId,
+                workspaceId: workspaceId,
+                role: "owner"
+            })
+        }
+    })
 })
