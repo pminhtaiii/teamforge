@@ -17,6 +17,7 @@ vi.mock(
             findAllByUserId: vi.fn(),
             findMembership: vi.fn(),
             createWithOwner: vi.fn(),
+            update: vi.fn()
         }
     })
 )
@@ -187,5 +188,101 @@ describe("Workspace HTTP API", () => {
         expect(postgresWorkspaceRepository.findById).toHaveBeenCalledWith(workspaceId)
         expect(postgresWorkspaceRepository.findById).toHaveBeenCalledOnce()
         expect(postgresWorkspaceRepository.findMembership).not.toHaveBeenCalled()
+    })
+
+    it.each(["owner", "admin"] as const)(
+        "should return 200 when %s updates workspace",
+        async (role) => {
+            const workspaceId = "550e8400-e29b-41d4-a716-446655440001"
+            const mockWorkspace: Workspace = {
+                id: workspaceId,
+                name: "Old Workspace",
+                createdAt: new Date()
+            }
+            const mockMembership: WorkspaceMember = {
+                userId,
+                workspaceId,
+                role,
+                createdAt: new Date()
+            }
+            const updatedWorkspace: Workspace = {
+                ...mockWorkspace,
+                name: "New Workspace"
+            }
+            vi.mocked(postgresWorkspaceRepository.findById).mockResolvedValue(mockWorkspace)
+            vi.mocked(postgresWorkspaceRepository.findMembership).mockResolvedValue(mockMembership)
+            vi.mocked(postgresWorkspaceRepository.update).mockResolvedValue(updatedWorkspace)
+            const response = await request(app).patch(`/workspaces/${workspaceId}`).set("Authorization", `Bearer ${token}`).send({ name: "New Workspace" })
+            expect(response.status).toBe(200)
+            expect(response.body).toEqual({
+                ...updatedWorkspace,
+                role,
+                createdAt: updatedWorkspace.createdAt.toISOString()
+            })
+            expect(postgresWorkspaceRepository.findById).toHaveBeenCalledWith(workspaceId)
+            expect(postgresWorkspaceRepository.findById).toHaveBeenCalledOnce()
+            expect(postgresWorkspaceRepository.findMembership).toHaveBeenCalledWith(userId, workspaceId)
+            expect(postgresWorkspaceRepository.findMembership).toHaveBeenCalledOnce()
+            expect(postgresWorkspaceRepository.update).toHaveBeenCalledWith(workspaceId, {
+                name: "New Workspace"
+            })
+            expect(postgresWorkspaceRepository.update).toHaveBeenCalledOnce()
+        }
+    )
+
+    it("should return 403 when member updates workspace", async () => {
+        const workspaceId = "550e8400-e29b-41d4-a716-446655440001"
+        const mockWorkspace: Workspace = {
+            id: workspaceId,
+            name: "Old Workspace",
+            createdAt: new Date()
+        }
+        const mockMembership: WorkspaceMember = {
+            userId,
+            workspaceId,
+            role: "member",
+            createdAt: new Date()
+        }
+        vi.mocked(postgresWorkspaceRepository.findById).mockResolvedValue(mockWorkspace)
+        vi.mocked(postgresWorkspaceRepository.findMembership).mockResolvedValue(mockMembership)
+        const response = await request(app).patch(`/workspaces/${workspaceId}`).set("Authorization", `Bearer ${token}`).send({ name: "New Workspace" })
+        expect(response.status).toBe(403)
+        expect(response.body.message).toBe("Insufficient permissions")
+        expect(postgresWorkspaceRepository.findById).toHaveBeenCalledWith(workspaceId)
+        expect(postgresWorkspaceRepository.findById).toHaveBeenCalledOnce()
+        expect(postgresWorkspaceRepository.findMembership).toHaveBeenCalledWith(userId, workspaceId)
+        expect(postgresWorkspaceRepository.findMembership).toHaveBeenCalledOnce()
+        expect(postgresWorkspaceRepository.update).not.toHaveBeenCalled()
+    })
+
+    it("should return 403 when non-member updates workspace", async () => {
+        const workspaceId = "550e8400-e29b-41d4-a716-446655440001"
+        const mockWorkspace: Workspace = {
+            id: workspaceId,
+            name: "Old Workspace",
+            createdAt: new Date()
+        }
+        vi.mocked(postgresWorkspaceRepository.findById).mockResolvedValue(mockWorkspace)
+        vi.mocked(postgresWorkspaceRepository.findMembership).mockResolvedValue(undefined)
+        const response = await request(app).patch(`/workspaces/${workspaceId}`).set("Authorization", `Bearer ${token}`).send({ name: "New Workspace" })
+        expect(response.status).toBe(403)
+        expect(response.body.message).toBe("Access denied")
+        expect(postgresWorkspaceRepository.findById).toHaveBeenCalledWith(workspaceId)
+        expect(postgresWorkspaceRepository.findById).toHaveBeenCalledOnce()
+        expect(postgresWorkspaceRepository.findMembership).toHaveBeenCalledWith(userId, workspaceId)
+        expect(postgresWorkspaceRepository.findMembership).toHaveBeenCalledOnce()
+        expect(postgresWorkspaceRepository.update).not.toHaveBeenCalled()
+    })
+
+    it("should return 404 when updating a non-existent workspace", async () => {
+        const workspaceId = "550e8400-e29b-41d4-a716-446655440001"
+        vi.mocked(postgresWorkspaceRepository.findById).mockResolvedValue(undefined)
+        const response = await request(app).patch(`/workspaces/${workspaceId}`).set("Authorization", `Bearer ${token}`).send({ name: "New Workspace" })
+        expect(response.status).toBe(404)
+        expect(response.body.message).toBe("Workspace not found")
+        expect(postgresWorkspaceRepository.findById).toHaveBeenCalledWith(workspaceId)
+        expect(postgresWorkspaceRepository.findById).toHaveBeenCalledOnce()
+        expect(postgresWorkspaceRepository.findMembership).not.toHaveBeenCalled()
+        expect(postgresWorkspaceRepository.update).not.toHaveBeenCalled()
     })
 })
