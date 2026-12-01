@@ -588,6 +588,46 @@ describe("Workspace Repository Integration", () => {
                 workspaceId: workspaceId,
                 role: "owner"
             })
+            const result = await postgresWorkspaceRepository.findMembers(workspaceId)
+            expect(result).toHaveLength(1)
+            expect(result[0]).not.toHaveProperty("passwordHash")
+        } finally {
+            await db.delete(users).where(eq(users.id, userId))
+            await db.delete(workspaces).where(eq(workspaces.id, workspaceId))
+        }
+    })
+
+    it("should return membership createdAt instead of user createdAt", async () => {
+        const userId = randomUUID()
+        const workspaceId = randomUUID()
+        const userCreatedAt = new Date("2026-01-01T00:00:00.000Z")
+        const membershipCreatedAt = new Date("2026-06-01T00:00:00.000Z")
+
+        try {
+            await db.insert(users).values({
+                id: userId,
+                name: "Alice",
+                email: `alice-${userId}@test.com`,
+                passwordHash: "fake-hash",
+                createdAt: userCreatedAt
+            })
+            await db.insert(workspaces).values({
+                id: workspaceId,
+                name: "Old Workspace"
+            })
+            await db.insert(workspaceMembers).values({
+                userId: userId,
+                workspaceId: workspaceId,
+                role: "owner",
+                createdAt: membershipCreatedAt
+            })
+            const result = await postgresWorkspaceRepository.findMembers(workspaceId)
+            expect(result).toHaveLength(1)
+            expect(result[0].createdAt).toEqual(membershipCreatedAt)
+            expect(result[0].createdAt).not.toEqual(userCreatedAt)
+        } finally {
+            await db.delete(users).where(eq(users.id, userId))
+            await db.delete(workspaces).where(eq(workspaces.id, workspaceId))
         }
     })
 })
