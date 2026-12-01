@@ -4,7 +4,8 @@ import type {
 import type {
     CreateWorkspaceInput,
     WorkspaceWithRole,
-    UpdateWorkspaceInput
+    UpdateWorkspaceInput,
+    WorkspaceMemberDetail
 } from "./workspace.types.js";
 import { AppError } from "../../utils/app-error.js";
 import { requireWorkspacePermission } from "./workspace.authorization.js";
@@ -48,6 +49,15 @@ export function createWorkspaceService(repo: WorkspaceRepository) {
                 ...result,
                 role: membership.role
             }
+        },
+
+        async listMembers(workspaceId: string, userId: string): Promise<WorkspaceMemberDetail[]> {
+            const workspace = await repo.findById(workspaceId)
+            if (workspace === undefined) {
+                throw new AppError("Workspace not found", 404)
+            }
+            await requireWorkspacePermission(repo, userId, workspaceId, "member:read")
+            return await repo.findMembers(workspaceId)
         }
     }
 }
