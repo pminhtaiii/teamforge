@@ -700,4 +700,56 @@ describe("Workspace Repository Integration", () => {
             await db.delete(workspaces).where(eq(workspaces.id, workspaceId))
         }
     })
+
+    it("should reject adding a non-existent user to workspace", async () => {
+        const userId = randomUUID()
+        const workspaceId = randomUUID()
+        
+        try {
+            await db.insert(workspaces).values({
+                id: workspaceId,
+                name: "Old Workspace"
+            })
+            const input: AddWorkspaceMemberInput = {
+                userId,
+                role: "member"
+            }
+            await expect(postgresWorkspaceRepository.addMember(workspaceId, input)).rejects.toMatchObject({
+                cause: {
+                    code: "23503"
+                }
+            })
+            const result = await postgresWorkspaceRepository.findMembers(workspaceId)
+            expect(result).toEqual([])
+        } finally {
+            await db.delete(workspaces).where(eq(workspaces.id, workspaceId))
+        }
+    })
+
+    it("should reject adding member to a non-existent workspace", async () => {
+        const userId = randomUUID()
+        const workspaceId = randomUUID()
+
+        try {
+            await db.insert(users).values({
+                id: userId,
+                name: "Alice",
+                email: `alice-${userId}@test.com`,
+                passwordHash: "fake-hash"
+            })
+            const input: AddWorkspaceMemberInput = {
+                userId,
+                role: "member"
+            }
+            await expect(postgresWorkspaceRepository.addMember(workspaceId, input)).rejects.toMatchObject({
+                cause: {
+                    code: "23503"
+                }
+            })
+            const result = await postgresWorkspaceRepository.findMembership(userId, workspaceId)
+            expect(result).toBeUndefined()
+        } finally {
+            await db.delete(users).where(eq(users.id, userId))
+        }
+    })
 })
