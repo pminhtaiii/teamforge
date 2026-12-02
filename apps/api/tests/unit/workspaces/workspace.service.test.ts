@@ -6,10 +6,11 @@ import type {
     WorkspaceMember,
     WorkspaceWithRole, 
     UpdateWorkspaceInput,
-    WorkspaceMemberDetail
+    WorkspaceMemberDetail,
+    AddWorkspaceMemberInput
 } from "../../../src/modules/workspaces/workspace.types.js";
-import { UpdateIssueInput } from "../../../src/modules/issues/issue.types.js";
 import { UserRepository } from "../../../src/modules/users/user.repository.interface.js";
+import type { User } from "../../../src/modules/users/user.types.js";
 
 describe("Workspace Service", () => {
     let repo: WorkspaceRepository
@@ -457,5 +458,154 @@ describe("Workspace Service", () => {
         expect(repo.findMembership).toHaveBeenCalledOnce()
         expect(repo.findMembers).toHaveBeenCalledWith(workspaceId)
         expect(repo.findMembers).toHaveBeenCalledOnce()
+    })
+
+    it.each([
+        ["owner", "member"],
+        ["owner", "admin"],
+        ["admin", "member"]
+    ] as const)(
+        "should allow %s to add %s to workspace",
+        async (actorRole, targetRole) => {
+            const userId = "user-1"
+            const targetUserId = "user-2"
+            const workspaceId = "workspace-1"
+            const mockWorkspace: Workspace = {
+                id: workspaceId,
+                name: "Backend",
+                createdAt: new Date()
+            }
+            const mockMembership: WorkspaceMember = {
+                userId,
+                workspaceId,
+                role: actorRole,
+                createdAt: new Date()
+            }
+            const mockTargetUser: User = {
+                id: targetUserId,
+                name: "Bob",
+                email: "bob@test.com",
+                passwordHash: "fake-hash",
+                createdAt: new Date()
+            }
+            const input: AddWorkspaceMemberInput = {
+                userId: targetUserId,
+                role: targetRole
+            }
+            const mockAddedMember: WorkspaceMember = {
+                userId: targetUserId,
+                workspaceId,
+                role: targetRole,
+                createdAt: new Date()
+            }
+            vi.mocked(repo.findById).mockResolvedValue(mockWorkspace)
+            vi.mocked(repo.findMembership).mockResolvedValueOnce(mockMembership).mockResolvedValueOnce(undefined)
+            vi.mocked(userRepo.findById).mockResolvedValue(mockTargetUser)
+            vi.mocked(repo.addMember).mockResolvedValue(mockAddedMember)
+            const result = await service.addMember(workspaceId, userId, input)
+            expect(repo.findMembership).toHaveBeenCalledTimes(2)
+            expect(repo.findById).toHaveBeenCalledOnce()
+            expect(userRepo.findById).toHaveBeenCalledOnce()
+            expect(repo.addMember).toHaveBeenCalledOnce()
+            expect(repo.findMembership).toHaveBeenNthCalledWith(1, userId, workspaceId)
+            expect(repo.findMembership).toHaveBeenNthCalledWith(2, targetUserId, workspaceId)
+            expect(result).toEqual(mockAddedMember)
+            expect(repo.findById).toHaveBeenCalledWith(workspaceId)
+            expect(repo.addMember).toHaveBeenCalledWith(workspaceId, input)
+            expect(userRepo.findById).toHaveBeenCalledWith(targetUserId)
+        }
+    )
+
+    it("should deny admin from adding another admin", async () => {
+        const userId = "user-1"
+        const targetUserId = "user-2"
+        const workspaceId = "workspace-1"
+        const mockWorkspace: Workspace = {
+            id: workspaceId,
+            name: "Backend",
+            createdAt: new Date()
+        }
+        const mockMembership: WorkspaceMember = {
+            userId,
+            workspaceId,
+            role: "admin",
+            createdAt: new Date()
+        }
+        const input: AddWorkspaceMemberInput = {
+            userId: targetUserId,
+            role: "admin"
+        }
+        vi.mocked(repo.findById).mockResolvedValue(mockWorkspace)
+        vi.mocked(repo.findMembership).mockResolvedValue(mockMembership)
+        await expect(service.addMember(workspaceId, userId, input)).rejects.toMatchObject({
+            message: "Insufficient permissions",
+            statusCode: 403
+        })
+        expect(repo.findById).toHaveBeenCalledWith(workspaceId)
+        expect(repo.findById).toHaveBeenCalledOnce()
+        expect(repo.findMembership).toHaveBeenCalledWith(userId, workspaceId)
+        expect(repo.findMembership).toHaveBeenCalledOnce()
+        expect(repo.addMember).not.toHaveBeenCalled()
+        expect(userRepo.findById).not.toHaveBeenCalled()
+    })
+
+    it("should deny member from adding workspace members", async () => {
+        const userId = "user-1"
+        const targetUserId = "user-2"
+        const workspaceId = "workspace-1"
+        const mockWorkspace: Workspace = {
+            id: workspaceId,
+            name: "Backend",
+            createdAt: new Date()
+        }
+        const mockMembership: WorkspaceMember = {
+            userId,
+            workspaceId,
+            role: "member",
+            createdAt: new Date()
+        }
+        const input: AddWorkspaceMemberInput = {
+            userId: targetUserId,
+            role: "member"
+        }
+        vi.mocked(repo.findById).mockResolvedValue(mockWorkspace)
+        vi.mocked(repo.findMembership).mockResolvedValue(mockMembership)
+        await expect(service.addMember(workspaceId, userId, input)).rejects.toMatchObject({
+            message: "Insufficient permissions",
+            statusCode: 403
+        })
+        expect(repo.findById).toHaveBeenCalledWith(workspaceId)
+        expect(repo.findById).toHaveBeenCalledOnce()
+        expect(repo.findMembership).toHaveBeenCalledWith(userId, workspaceId)
+        expect(repo.findMembership).toHaveBeenCalledOnce()
+        expect(repo.addMember).not.toHaveBeenCalled()
+        expect(userRepo.findById).not.toHaveBeenCalled()
+    })
+
+    it("should deny non-member from adding workspace members", async () => {
+        const userId = "user-1"
+        const targetUserId = "user-2"
+        const workspaceId = "workspace-1"
+        const mockWorkspace: Workspace = {
+            id: workspaceId,
+            name: "Backend",
+            createdAt: new Date()
+        }
+        const input: AddWorkspaceMemberInput = {
+            userId: targetUserId,
+            role: "member"
+        }
+        vi.mocked(repo.findById).mockResolvedValue(mockWorkspace)
+        vi.mocked(repo.findMembership).mockResolvedValue(undefined)
+        await expect(service.addMember(workspaceId, userId, input)).rejects.toMatchObject({
+            message: "Access denied",
+            statusCode: 403
+        })
+        expect(repo.findById).toHaveBeenCalledWith(workspaceId)
+        expect(repo.findById).toHaveBeenCalledOnce()
+        expect(repo.findMembership).toHaveBeenCalledWith(userId, workspaceId)
+        expect(repo.findMembership).toHaveBeenCalledOnce()
+        expect(repo.addMember).not.toHaveBeenCalled()
+        expect(userRepo.findById).not.toHaveBeenCalled()
     })
 })
