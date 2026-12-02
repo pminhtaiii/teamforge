@@ -1,5 +1,7 @@
 export type WorkspaceRole = "owner" | "admin" | "member"
 
+export type AssignableWorkspaceRole = Exclude<WorkspaceRole, "owner">
+
 export interface Workspace {
     id: string;
     name: string;
@@ -31,4 +33,9 @@ export interface WorkspaceMemberDetail {
     email: string;
     role: WorkspaceRole;
     createdAt: Date;
+}
+
+export interface AddWorkspaceMemberInput {
+    userId: string;
+    role: AssignableWorkspaceRole;
 }

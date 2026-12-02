@@ -1,7 +1,7 @@
 import { db } from "../../db/client.js";
 import { workspaces, workspaceMembers, users } from "../../db/schema.js";
 import { eq, and } from "drizzle-orm";
-import type { Workspace, WorkspaceWithRole, WorkspaceMember, CreateWorkspaceInput, UpdateWorkspaceInput, WorkspaceMemberDetail } from "./workspace.types.js";
+import type { Workspace, WorkspaceWithRole, WorkspaceMember, CreateWorkspaceInput, UpdateWorkspaceInput, WorkspaceMemberDetail, AddWorkspaceMemberInput } from "./workspace.types.js";
 
 export async function findWorkspaceById(workspaceId: string): Promise<Workspace | undefined> {
     const result = await db.select().from(workspaces).where(eq(workspaces.id, workspaceId)).limit(1)
@@ -65,4 +65,16 @@ export async function findWorkspaceMembers(workspaceId: string): Promise<Workspa
         createdAt: workspaceMembers.createdAt
     }).from(workspaceMembers).innerJoin(users, eq(workspaceMembers.userId, users.id)).where(eq(workspaceMembers.workspaceId, workspaceId))
     return result
+}
+
+export async function addWorkspaceMember(workspaceId: string, input: AddWorkspaceMemberInput): Promise<WorkspaceMember> {
+    const result = await db.insert(workspaceMembers).values({
+        userId: input.userId,
+        workspaceId,
+        role: input.role
+    }).returning()
+    if (result[0] === undefined) {
+        throw new Error("Failed to add workspace member")
+    }
+    return result[0]
 }

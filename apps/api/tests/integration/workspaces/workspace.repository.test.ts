@@ -4,6 +4,7 @@ import { eq, inArray } from "drizzle-orm";
 import { db, client } from "../../../src/db/client.js";
 import { users, workspaces, workspaceMembers } from "../../../src/db/schema.js";
 import { postgresWorkspaceRepository } from "../../../src/modules/workspaces/workspace.postgres.repository.js";
+import { AddWorkspaceMemberInput } from "../../../src/modules/workspaces/workspace.types.js";
 
 afterAll(async () => {
     await client.end()
@@ -625,6 +626,75 @@ describe("Workspace Repository Integration", () => {
             expect(result).toHaveLength(1)
             expect(result[0].createdAt).toEqual(membershipCreatedAt)
             expect(result[0].createdAt).not.toEqual(userCreatedAt)
+        } finally {
+            await db.delete(users).where(eq(users.id, userId))
+            await db.delete(workspaces).where(eq(workspaces.id, workspaceId))
+        }
+    })
+
+    it.each(["admin", "member"] as const)(
+        "should successfully add workspace member with role %s",
+        async (role) => {
+            const userId = randomUUID()
+            const workspaceId = randomUUID()
+
+            try {
+                await db.insert(users).values({
+                    id: userId,
+                    name: "Alice",
+                    email: `alice-${userId}@test.com`,
+                    passwordHash: "fake-hash"
+                })
+                await db.insert(workspaces).values({
+                    id: workspaceId,
+                    name: "Old Workspace"
+                })
+                const input: AddWorkspaceMemberInput = {
+                    userId,
+                    role
+                }
+                const result = await postgresWorkspaceRepository.addMember(workspaceId, input)
+                expect(result.userId).toBe(userId)
+                expect(result.workspaceId).toBe(workspaceId)
+                expect(result.role).toBe(role)
+                expect(result.createdAt).toBeInstanceOf(Date)
+                const membership = await postgresWorkspaceRepository.findMembership(userId, workspaceId)
+                expect(membership).toEqual(result)
+            } finally {
+                await db.delete(users).where(eq(users.id, userId))
+                await db.delete(workspaces).where(eq(workspaces.id, workspaceId))
+            }
+        }
+    )
+
+    it("should reject duplicate workspace membership", async () => {
+        const userId = randomUUID()
+        const workspaceId = randomUUID()
+
+        try {
+            await db.insert(users).values({
+                id: userId,
+                name: "Alice",
+                email: `alice-${userId}@test.com`,
+                passwordHash: "fake-hash"
+            })
+            await db.insert(workspaces).values({
+                id: workspaceId,
+                name: "Old Workspace"
+            })
+            const input: AddWorkspaceMemberInput = {
+                userId,
+                role: "member"
+            }
+            await postgresWorkspaceRepository.addMember(workspaceId, input)
+            await expect(postgresWorkspaceRepository.addMember(workspaceId, input)).rejects.toMatchObject({
+                cause: {
+                    code: "23505"
+                }
+            })
+            const result = await postgresWorkspaceRepository.findMembers(workspaceId)
+            expect(result[0]?.userId).toBe(userId)
+            expect(result[0]?.role).toBe("member")
         } finally {
             await db.delete(users).where(eq(users.id, userId))
             await db.delete(workspaces).where(eq(workspaces.id, workspaceId))
