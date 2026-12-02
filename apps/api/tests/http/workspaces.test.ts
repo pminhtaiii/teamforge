@@ -3,6 +3,7 @@ import request from "supertest";
 import { app } from "../../src/app.js";
 import { generateAccessToken } from "../../src/utils/jwt.js";
 import { postgresWorkspaceRepository } from "../../src/modules/workspaces/workspace.postgres.repository.js";
+import { postgresUserRepository } from "../../src/modules/users/user.postgres.repository.js";
 import type { User } from "../../src/modules/users/user.types.js";
 import type {
     Workspace,
@@ -90,6 +91,42 @@ describe("Workspace HTTP API", () => {
         return request(app)[method](path).set("Authorization", `Bearer ${token}`)
     }
 
+    function mockActor(
+        role: WorkspaceRole | undefined, 
+        workspace: Workspace = makeWorkspace()
+    ): void {
+        vi.mocked(postgresWorkspaceRepository.findById).mockResolvedValue(workspace)
+        vi.mocked(postgresWorkspaceRepository.findMembership).mockResolvedValueOnce(
+            role === undefined ? undefined : makeMembership(role, userId, workspace.id)
+        )
+    }
+
+    function mockAddMemberRequest(
+        role: "owner" | "admin" = "owner",
+        existingMembership?: WorkspaceMember
+    ): void {
+        mockActor(role)
+        vi.mocked(postgresUserRepository.findById).mockResolvedValue(makeTargetUser())
+        vi.mocked(postgresWorkspaceRepository.findMembership).mockResolvedValueOnce(existingMembership)
+    }
+
+    function expectActorLookup(): void {
+        expect(postgresWorkspaceRepository.findById).toHaveBeenCalledWith(workspaceId)
+        expect(postgresWorkspaceRepository.findById).toHaveBeenCalledOnce()
+        expect(postgresWorkspaceRepository.findMembership).toHaveBeenCalledWith(userId, workspaceId)
+        expect(postgresWorkspaceRepository.findMembership).toHaveBeenCalledOnce()
+    }
+
+    function expectAddMemberLookups(): void {
+        expect(postgresWorkspaceRepository.findById).toHaveBeenCalledWith(workspaceId)
+        expect(postgresWorkspaceRepository.findById).toHaveBeenCalledOnce()
+        expect(postgresWorkspaceRepository.findMembership).toHaveBeenCalledTimes(2)
+        expect(postgresWorkspaceRepository.findMembership).toHaveBeenNthCalledWith(1, userId, workspaceId)
+        expect(postgresWorkspaceRepository.findMembership).toHaveBeenNthCalledWith(2, targetUserId, workspaceId)
+        expect(postgresUserRepository.findById).toHaveBeenCalledWith(targetUserId)
+        expect(postgresUserRepository.findById).toHaveBeenCalledOnce()
+    }
+
     beforeEach(() => {
         vi.resetAllMocks()
         vi.stubEnv("JWT_SECRET", "test-secret-key-for-unit-testing-only")
@@ -104,25 +141,23 @@ describe("Workspace HTTP API", () => {
             name: "Backend"
         }
         const mockWorkspace: WorkspaceWithRole = {
-            id: "550e8400-e29b-41d4-a716-446655440001",
-            name: "Backend",
-            role: "owner",
-            createdAt: new Date()
+            ...makeWorkspace(input.name),
+            role: "owner"
         }
         vi.mocked(postgresWorkspaceRepository.createWithOwner).mockResolvedValue(mockWorkspace)
-        const response = await request(app).post("/workspaces").set("Authorization", `Bearer ${token}`).send(input)
+        const response = await authedRequest("post", workspacesPath).send(input)
         expect(response.status).toBe(201)
-        expect(response.body.id).toBe(mockWorkspace.id)
-        expect(response.body.name).toBe(mockWorkspace.name)
-        expect(response.body.role).toBe(mockWorkspace.role)
-        expect(response.body.createdAt).toEqual(mockWorkspace.createdAt.toISOString())
+        expect(response.body).toEqual({
+            ...mockWorkspace,
+            createdAt: mockWorkspace.createdAt.toISOString()
+        })
         expect(postgresWorkspaceRepository.createWithOwner).toHaveBeenCalledWith(input, userId)
         expect(postgresWorkspaceRepository.createWithOwner).toHaveBeenCalledOnce()
     })
 
     it("should return 400 when workspace name is invalid", async () => {
         const input = { name: "   " }
-        const response = await request(app).post("/workspaces").set("Authorization", `Bearer ${token}`).send(input)
+        const response = await authedRequest("post", workspacesPath).send(input)
         expect(response.status).toBe(400)
         expect(response.body.message).toBe("Validation failed")
         expect(postgresWorkspaceRepository.createWithOwner).not.toHaveBeenCalled()
@@ -130,7 +165,7 @@ describe("Workspace HTTP API", () => {
 
     it("should return 401 when creating workspace without token", async () => {
         const input = { name: "Backend" }
-        const response = await request(app).post("/workspaces").send(input)
+        const response = await request(app).post(workspacesPath).send(input)
         expect(response.status).toBe(401)
         expect(response.body.message).toBe("Authorization header is missing")
         expect(postgresWorkspaceRepository.createWithOwner).not.toHaveBeenCalled()
