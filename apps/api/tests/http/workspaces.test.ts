@@ -3,11 +3,13 @@ import request from "supertest";
 import { app } from "../../src/app.js";
 import { generateAccessToken } from "../../src/utils/jwt.js";
 import { postgresWorkspaceRepository } from "../../src/modules/workspaces/workspace.postgres.repository.js";
+import type { User } from "../../src/modules/users/user.types.js";
 import type {
     Workspace,
     WorkspaceMember,
     WorkspaceWithRole,
-    WorkspaceMemberDetail
+    WorkspaceMemberDetail,
+    WorkspaceRole
 } from "../../src/modules/workspaces/workspace.types.js";
 
 vi.mock(
@@ -25,9 +27,69 @@ vi.mock(
     })
 )
 
+vi.mock("../../src/modules/users/user.postgres.repository.js", () => ({
+    postgresUserRepository: {
+        findById: vi.fn(),
+        findByEmail: vi.fn(),
+        insert: vi.fn()
+    }
+}))
+
 describe("Workspace HTTP API", () => {
     const userId = "550e8400-e29b-41d4-a716-446655440000"
+    const workspaceId = "550e8400-e29b-41d4-a716-446655440001"
+    const targetUserId = "550e8400-e29b-41d4-a716-446655440002"
+    const createdAt = new Date("2026-01-01T00:00:00.000Z")
     let token: string
+
+    const workspacesPath = "/workspaces"
+    const workspacePath = `${workspacesPath}/${workspaceId}`
+    const membersPath = `${workspacePath}/members`
+
+    function makeWorkspace(
+        name: string = "Backend",
+        id: string = workspaceId
+    ): Workspace {
+        return {
+            id,
+            name,
+            createdAt
+        }
+    }
+
+    function makeMembership(
+        role: WorkspaceRole,
+        memberId: string = userId,
+        id: string = workspaceId
+    ): WorkspaceMember {
+        return {
+            userId: memberId,
+            workspaceId: id,
+            role,
+            createdAt
+        }
+    }
+
+    function makeTargetUser(
+        id: string = targetUserId,
+        name: string = "Bob",
+        email: string = "bob@test.com"
+    ): User {
+        return {
+            id,
+            name,
+            email,
+            passwordHash: "fake-hash",
+            createdAt
+        }
+    }
+
+    type HttpMethod = "get" | "post" | "patch" | "delete"
+
+    function authedRequest(method: HttpMethod, path: string) {
+        return request(app)[method](path).set("Authorization", `Bearer ${token}`)
+    }
+
     beforeEach(() => {
         vi.resetAllMocks()
         vi.stubEnv("JWT_SECRET", "test-secret-key-for-unit-testing-only")

@@ -7,7 +7,8 @@ import { postgresUserRepository } from "../users/user.postgres.repository.js";
 import {
     createWorkspaceSchema,
     workspaceParamsSchema, 
-    updateWorkspaceSchema
+    updateWorkspaceSchema,
+    addWorkspaceMemberSchema
 } from "./workspace.schema.js";
 
 export const workspaceRouter = Router()
@@ -29,6 +30,29 @@ workspaceRouter.post("/", async (req, res) => {
         })
     }
     const result = await workspaceService.createWorkspace(parsed.data, userId)
+    return res.status(201).json(result)
+})
+
+workspaceRouter.post("/:id/members", async (req, res) => {
+    const userId = req.userId
+    if (userId === undefined) {
+        throw new AppError("Unauthorized", 401)
+    }
+    const parsed = workspaceParamsSchema.safeParse(req.params)
+    if (!parsed.success) {
+        return res.status(400).json({
+            message: "Validation failed",
+            errors: parsed.error.issues
+        })
+    }
+    const parsedBody = addWorkspaceMemberSchema.safeParse(req.body)
+    if (!parsedBody.success) {
+        return res.status(400).json({
+            message: "Validation failed",
+            errors: parsedBody.error.issues
+        })
+    }
+    const result = await workspaceService.addMember(parsed.data.id, userId, parsedBody.data)
     return res.status(201).json(result)
 })
 
