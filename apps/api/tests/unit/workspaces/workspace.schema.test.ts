@@ -2,7 +2,8 @@ import { describe, it, expect } from "vitest";
 import {
     createWorkspaceSchema,
     workspaceParamsSchema,
-    updateWorkspaceSchema
+    updateWorkspaceSchema,
+    addWorkspaceMemberSchema
 } from "../../../src/modules/workspaces/workspace.schema.js";
 
 describe("createWorkspaceSchema", () => {
@@ -99,4 +100,41 @@ describe("updateWorkspaceSchema", () => {
             expect(result.data?.name).toHaveLength(length)   
         }
     )
+})
+
+describe("addWorkspaceMemberSchema", () => {
+    const userId = "550e8400-e29b-41d4-a716-446655440002"
+    it.each(["admin", "member"] as const)(
+        "should accept role %s",
+        (role) => {
+            const result = addWorkspaceMemberSchema.safeParse({
+                userId,
+                role
+            })
+            expect(result.success).toBe(true)
+        }
+    )
+
+    it.each([
+        { userId: "invalid-uuid", role: "member" },
+        { userId: "", role: "member" },
+        { userId: 123, role: "member" },
+        { role: "member" },
+        { userId, role: "owner" },
+        { userId, role: "unknown" },
+        { userId, role: "" },
+        { userId, role: null },
+        { userId }
+    ])("should reject invalid input %j", (input) => {
+        const result = addWorkspaceMemberSchema.safeParse(input)
+        expect(result.success).toBe(false)
+    })
+
+    it("should trim whitespace from userId", () => {
+        const result = addWorkspaceMemberSchema.parse({
+            userId: `  ${userId}  `,
+            role: "member"
+        })
+        expect(result.userId).toBe(userId)
+    })
 })
