@@ -9,9 +9,11 @@ import type {
     WorkspaceMemberDetail
 } from "../../../src/modules/workspaces/workspace.types.js";
 import { UpdateIssueInput } from "../../../src/modules/issues/issue.types.js";
+import { UserRepository } from "../../../src/modules/users/user.repository.interface.js";
 
 describe("Workspace Service", () => {
     let repo: WorkspaceRepository
+    let userRepo: UserRepository
     let service: ReturnType<typeof createWorkspaceService>
 
     beforeEach(() => {
@@ -24,7 +26,12 @@ describe("Workspace Service", () => {
             findMembers: vi.fn(),
             addMember: vi.fn()
         }
-        service = createWorkspaceService(repo)
+        userRepo = {
+            findById: vi.fn(),
+            findByEmail: vi.fn(),
+            insert: vi.fn()
+        }
+        service = createWorkspaceService(repo, userRepo)
     })
 
     it("should create workspace with owner successfully", async () => {

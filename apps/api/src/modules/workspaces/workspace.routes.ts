@@ -3,6 +3,7 @@ import { requireAuth } from "../../middlewares/auth.middleware.js";
 import { AppError } from "../../utils/app-error.js";
 import { createWorkspaceService } from "./workspace.service.factory.js";
 import { postgresWorkspaceRepository } from "./workspace.postgres.repository.js";
+import { postgresUserRepository } from "../users/user.postgres.repository.js";
 import {
     createWorkspaceSchema,
     workspaceParamsSchema, 
@@ -11,7 +12,7 @@ import {
 
 export const workspaceRouter = Router()
 
-const workspaceService = createWorkspaceService(postgresWorkspaceRepository)
+const workspaceService = createWorkspaceService(postgresWorkspaceRepository, postgresUserRepository)
 
 workspaceRouter.use(requireAuth)
 

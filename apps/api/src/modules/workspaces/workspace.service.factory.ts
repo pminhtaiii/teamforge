@@ -9,8 +9,9 @@ import type {
 } from "./workspace.types.js";
 import { AppError } from "../../utils/app-error.js";
 import { requireWorkspacePermission } from "./workspace.authorization.js";
+import type { UserRepository } from "../users/user.repository.interface.js";
 
-export function createWorkspaceService(repo: WorkspaceRepository) {
+export function createWorkspaceService(repo: WorkspaceRepository, userRepo: UserRepository) {
     return {
         async createWorkspace(input: CreateWorkspaceInput, userId: string): Promise<WorkspaceWithRole> {
             return await repo.createWithOwner(input, userId)
