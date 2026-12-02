@@ -5,7 +5,9 @@ import type {
     CreateWorkspaceInput,
     WorkspaceWithRole,
     UpdateWorkspaceInput,
-    WorkspaceMemberDetail
+    WorkspaceMemberDetail,
+    AddWorkspaceMemberInput,
+    WorkspaceMember
 } from "./workspace.types.js";
 import { AppError } from "../../utils/app-error.js";
 import { requireWorkspacePermission } from "./workspace.authorization.js";
@@ -59,6 +61,26 @@ export function createWorkspaceService(repo: WorkspaceRepository, userRepo: User
             }
             await requireWorkspacePermission(repo, userId, workspaceId, "member:read")
             return await repo.findMembers(workspaceId)
+        },
+
+        async addMember(workspaceId: string, userId: string, input: AddWorkspaceMemberInput): Promise<WorkspaceMember> {
+            const workspace = await repo.findById(workspaceId)
+            if (workspace === undefined) {
+                throw new AppError("Workspace not found", 404)
+            }
+            const membership = await requireWorkspacePermission(repo, userId, workspaceId, "member:add")
+            if (membership.role === "admin" && input.role === "admin") {
+                throw new AppError("Insufficient permissions", 403)
+            }
+            const targetUser = await userRepo.findById(input.userId)
+            if (targetUser === undefined) {
+                throw new AppError("User not found", 404)
+            }
+            const existingMembership = await repo.findMembership(input.userId, workspaceId)
+            if (existingMembership !== undefined) {
+                throw new AppError("User is already a workspace member", 409)
+            }
+            return await repo.addMember(workspaceId, input)
         }
     }
 }
