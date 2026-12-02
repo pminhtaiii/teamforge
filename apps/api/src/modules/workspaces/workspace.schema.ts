@@ -11,3 +11,8 @@ export const workspaceParamsSchema = z.object({
 export const updateWorkspaceSchema = z.object({
     name: z.string().trim().min(1).max(100)
 })
+
+export const addWorkspaceMemberSchema = z.object({
+    userId: z.string().trim().uuid(),
+    role: z.enum(["admin", "member"])
+})
