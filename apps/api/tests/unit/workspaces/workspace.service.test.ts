@@ -1,6 +1,9 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, type Mocked } from "vitest";
 import { createWorkspaceService } from "../../../src/modules/workspaces/workspace.service.factory.js";
 import type { WorkspaceRepository } from "../../../src/modules/workspaces/workspace.repository.interface.js";
+import { makeTargetUser } from "../../helpers/user.fixtures.js";
+import type { UserRepository } from "../../../src/modules/users/user.repository.interface.js";
+import type { User } from "../../../src/modules/users/user.types.js";
 import type {
     Workspace,
     WorkspaceMember,
@@ -9,29 +12,36 @@ import type {
     WorkspaceMemberDetail,
     AddWorkspaceMemberInput
 } from "../../../src/modules/workspaces/workspace.types.js";
-import { UserRepository } from "../../../src/modules/users/user.repository.interface.js";
-import type { User } from "../../../src/modules/users/user.types.js";
+import {
+    TEST_USER_ID,
+    TEST_WORKSPACE_ID,
+    TEST_TARGET_USER_ID,
+    TEST_SECOND_WORKSPACE_ID
+} from "../../helpers/test.constants.js";
+import {
+    makeWorkspace,
+    makeWorkspaceWithRole,
+    makeMembership,
+    makeMemberDetail
+} from "../../helpers/workspace.fixtures.js";
+import {
+    createMockWorkspaceRepository,
+    createMockUserRepository
+} from "../../helpers/repository.mocks.js";
 
 describe("Workspace Service", () => {
-    let repo: WorkspaceRepository
-    let userRepo: UserRepository
+    let repo: Mocked<WorkspaceRepository>
+    let userRepo: Mocked<UserRepository>
     let service: ReturnType<typeof createWorkspaceService>
 
+    const userId = TEST_USER_ID
+    const workspaceId = TEST_WORKSPACE_ID
+    const targetUserId = TEST_TARGET_USER_ID
+    const secondWorkspaceId = TEST_SECOND_WORKSPACE_ID
+
     beforeEach(() => {
-        repo = {
-            findById: vi.fn(),
-            findAllByUserId: vi.fn(),
-            findMembership: vi.fn(),
-            createWithOwner: vi.fn(),
-            update: vi.fn(),
-            findMembers: vi.fn(),
-            addMember: vi.fn()
-        }
-        userRepo = {
-            findById: vi.fn(),
-            findByEmail: vi.fn(),
-            insert: vi.fn()
-        }
+        repo = createMockWorkspaceRepository()
+        userRepo = createMockUserRepository()
         service = createWorkspaceService(repo, userRepo)
     })
 
