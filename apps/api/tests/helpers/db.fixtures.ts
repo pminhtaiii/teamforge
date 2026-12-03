@@ -1,0 +1,73 @@
+import { inArray } from "drizzle-orm";
+import { db } from "../../src/db/client.js";
+import {
+    users,
+    workspaces,
+    workspaceMembers
+} from "../../src/db/schema.js";
+import type {
+    WorkspaceRole
+} from "../../src/modules/workspaces/workspace.types.js";
+
+type DbFixturesCleanup = {
+    workspaceIds?: string[]
+    userIds?: string[]
+}
+
+export function makeDbUser(
+    id: string,
+    name: string = "Test User",
+    email: string = `${id}@example.com`,
+    passwordHash: string = "fake-password-hash",
+    createdAt?: Date
+): typeof users.$inferInsert {
+    return {
+        id,
+        name,
+        email,
+        passwordHash,
+        ...(createdAt !== undefined ? { createdAt } : {})
+    }
+}
+
+export function makeDbWorkspace(
+    id: string,
+    name: string = "Backend",
+    createdAt?: Date
+): typeof workspaces.$inferInsert {
+    return {
+        id,
+        name,
+        ...(createdAt !== undefined ? { createdAt } : {})
+    }
+}
+
+export function makeDbMembership(
+    userId: string,
+    workspaceId: string,
+    role: WorkspaceRole,
+    createdAt?: Date
+): typeof workspaceMembers.$inferInsert {
+    return {
+        userId,
+        workspaceId,
+        role,
+        ...(createdAt !== undefined ? { createdAt } : {})
+    }
+}
+
+export async function cleanupDbFixtures(
+    fixtures: DbFixturesCleanup
+): Promise<void> {
+    if (fixtures.workspaceIds !== undefined &&
+        fixtures.workspaceIds.length > 0
+    ) {
+        await db.delete(workspaces).where(inArray(workspaces.id, fixtures.workspaceIds))
+    }
+    
+    if (fixtures.userIds !== undefined &&
+        fixtures.userIds.length > 0
+    ) {
+        await db.delete(users).where(inArray(users.id, fixtures.userIds))
+    }
+}
