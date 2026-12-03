@@ -88,7 +88,6 @@ describe("Workspace HTTP API", () => {
             .set("Authorization", `Bearer ${token}`);
     }
 
-    // Mock helpers
     function mockActor(
         role: WorkspaceRole | undefined,
         workspace: Workspace = makeWorkspace()
@@ -110,7 +109,6 @@ describe("Workspace HTTP API", () => {
         repo.findMembership.mockResolvedValueOnce(existingMembership);
     }
 
-    // Assertion helpers: keep scenario-specific assertions inside each test.
     function expectWorkspaceLookup(): void {
         expect(repo.findById).toHaveBeenCalledWith(workspaceId);
         expect(repo.findById).toHaveBeenCalledOnce();
