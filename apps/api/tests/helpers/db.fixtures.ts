@@ -12,6 +12,7 @@ import type {
 type DbFixturesCleanup = {
     workspaceIds?: string[]
     userIds?: string[]
+    workspaceNames?: string[]
 }
 
 export function makeDbUser(
@@ -64,7 +65,15 @@ export async function cleanupDbFixtures(
     ) {
         await db.delete(workspaces).where(inArray(workspaces.id, fixtures.workspaceIds))
     }
-    
+
+    if (
+        fixtures.workspaceNames !== undefined &&
+        fixtures.workspaceNames.length > 0
+    ) {
+        await db.delete(workspaces)
+            .where(inArray(workspaces.name, fixtures.workspaceNames))
+    }
+
     if (fixtures.userIds !== undefined &&
         fixtures.userIds.length > 0
     ) {
