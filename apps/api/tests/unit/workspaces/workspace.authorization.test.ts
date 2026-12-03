@@ -1,48 +1,39 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, type Mocked } from "vitest";
 import { requireWorkspacePermission } from "../../../src/modules/workspaces/workspace.authorization.js";
 import type { WorkspaceRepository } from "../../../src/modules/workspaces/workspace.repository.interface.js";
 import type { WorkspaceMember } from "../../../src/modules/workspaces/workspace.types.js";
+import { createMockWorkspaceRepository } from "../../helpers/repository.mocks.js";
+import { makeMembership } from "../../helpers/workspace.fixtures.js";
+import {
+    TEST_USER_ID,
+    TEST_WORKSPACE_ID
+} from "../../helpers/test.constants.js";
+import { expectMembershipLookup } from "../../helpers/workspace.assertions.js";
 
 describe("requireWorkspacePermission", () => {
-    let repo: WorkspaceRepository
-    const userId = "user-1"
-    const workspaceId = "workspace-1"
+    let repo: Mocked<WorkspaceRepository>
+    const userId = TEST_USER_ID
+    const workspaceId = TEST_WORKSPACE_ID
     beforeEach(() => {
-        repo = {
-            findById: vi.fn(),
-            findAllByUserId: vi.fn(),
-            findMembership: vi.fn(),
-            createWithOwner: vi.fn(),
-            update: vi.fn(),
-            findMembers: vi.fn(),
-            addMember: vi.fn()
-        }
+        repo = createMockWorkspaceRepository()
     })
 
     it("should throw 403 when membership does not exist", async () => {
-        vi.mocked(repo.findMembership).mockResolvedValue(undefined)
+        repo.findMembership.mockResolvedValue(undefined)
         await expect(requireWorkspacePermission(repo, userId, workspaceId, "workspace:read")).rejects.toMatchObject({
             message: "Access denied",
             statusCode: 403
         })
-        expect(repo.findMembership).toHaveBeenCalledWith(userId, workspaceId)
-        expect(repo.findMembership).toHaveBeenCalledOnce()
+        expectMembershipLookup(repo)
     })
 
     it("should throw 403 when member has insufficient permissions", async () => {
-        const mockMembership: WorkspaceMember = {
-            userId,
-            workspaceId,
-            role: "member",
-            createdAt: new Date()
-        }
-        vi.mocked(repo.findMembership).mockResolvedValue(mockMembership)
+        repo.findMembership.mockResolvedValue(makeMembership("member"))
         await expect(requireWorkspacePermission(repo, userId, workspaceId, "workspace:delete")).rejects.toMatchObject({
             message: "Insufficient permissions",
             statusCode: 403
         })
-        expect(repo.findMembership).toHaveBeenCalledWith(userId, workspaceId)
-        expect(repo.findMembership).toHaveBeenCalledOnce()
+        expectMembershipLookup(repo)
     })
 
     it.each([
@@ -52,25 +43,18 @@ describe("requireWorkspacePermission", () => {
     ] as const)(
         "should allow %s to perform %s",
         async (role, permission) => {
-            const mockMembership: WorkspaceMember = {
-                userId,
-                workspaceId,
-                role,
-                createdAt: new Date()
-            }
-            vi.mocked(repo.findMembership).mockResolvedValue(mockMembership)
+            const mockMembership = makeMembership(role)
+            repo.findMembership.mockResolvedValue(mockMembership)
             const result = await requireWorkspacePermission(repo, userId, workspaceId, permission)
             expect(result).toEqual(mockMembership)
-            expect(repo.findMembership).toHaveBeenCalledWith(userId, workspaceId)
-            expect(repo.findMembership).toHaveBeenCalledOnce()
+            expectMembershipLookup(repo)
         }
     )
 
     it("should propagate repository error", async () => {
         const error = new Error("Database error")
-        vi.mocked(repo.findMembership).mockRejectedValue(error)
+        repo.findMembership.mockRejectedValue(error)
         await expect(requireWorkspacePermission(repo, userId, workspaceId, "workspace:read")).rejects.toBe(error)
-        expect(repo.findMembership).toHaveBeenCalledWith(userId, workspaceId)
-        expect(repo.findMembership).toHaveBeenCalledOnce()
+        expectMembershipLookup(repo)
     })
 })

@@ -19,14 +19,22 @@ export function expectWorkspaceLookup(
     expect(repo.findById).toHaveBeenCalledOnce()
 }
 
+export function expectMembershipLookup(
+    repo: Mocked<WorkspaceRepository>,
+    userId: string = TEST_USER_ID,
+    workspaceId: string = TEST_WORKSPACE_ID
+): void {
+    expect(repo.findMembership).toHaveBeenCalledWith(userId, workspaceId)
+    expect(repo.findMembership).toHaveBeenCalledOnce()
+}
+
 export function expectActorLookup(
     repo: Mocked<WorkspaceRepository>,
     userId: string = TEST_USER_ID,
     workspaceId: string = TEST_WORKSPACE_ID
 ): void {
     expectWorkspaceLookup(repo, workspaceId)
-    expect(repo.findMembership).toHaveBeenCalledWith(userId, workspaceId)
-    expect(repo.findMembership).toHaveBeenCalledOnce()
+    expectMembershipLookup(repo, userId, workspaceId)
 }
 
 export function expectNoWorkspaceLookup(
