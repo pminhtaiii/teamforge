@@ -6,11 +6,11 @@ import type {
     WorkspaceMemberDetail
 } from "../../src/modules/workspaces/workspace.types.js";
 
-export const TEST_USER_ID = "550e8400-e29b-41d4-a716-446655440000"
-export const TEST_WORKSPACE_ID = "550e8400-e29b-41d4-a716-446655440001"
-export const TEST_TARGET_USER_ID = "550e8400-e29b-41d4-a716-446655440002"
-export const TEST_SECOND_WORKSPACE_ID = "550e8400-e29b-41d4-a716-446655440003"
-export const TEST_CREATED_AT = "2026-01-01T00:00:00.000Z"
+import {
+    TEST_USER_ID,
+    TEST_WORKSPACE_ID,
+    TEST_CREATED_AT
+} from "./test.constants.js";
 
 export function makeWorkspace(
     name: string = "Backend",
