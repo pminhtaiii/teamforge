@@ -1,0 +1,59 @@
+import { expect, Mock, type Mocked } from "vitest";
+import type {
+    WorkspaceRepository
+} from "../../src/modules/workspaces/workspace.repository.interface.js";
+import type {
+    UserRepository
+} from "../../src/modules/users/user.repository.interface.js";
+import {
+    TEST_USER_ID,
+    TEST_WORKSPACE_ID,
+    TEST_TARGET_USER_ID
+} from "./test.constants.js";
+
+export function expectWorkspaceLookup(
+    repo: Mocked<WorkspaceRepository>,
+    workspaceId: string = TEST_WORKSPACE_ID
+): void {
+    expect(repo.findById).toHaveBeenCalledWith(workspaceId)
+    expect(repo.findById).toHaveBeenCalledOnce()
+}
+
+export function expectActorLookup(
+    repo: Mocked<WorkspaceRepository>,
+    userId: string = TEST_USER_ID,
+    workspaceId: string = TEST_WORKSPACE_ID
+): void {
+    expectWorkspaceLookup(repo, workspaceId)
+    expect(repo.findMembership).toHaveBeenCalledWith(userId, workspaceId)
+    expect(repo.findMembership).toHaveBeenCalledOnce()
+}
+
+export function expectNoWorkspaceLookup(
+    repo: Mocked<WorkspaceRepository>
+): void {
+    expect(repo.findById).not.toHaveBeenCalled()
+    expect(repo.findMembership).not.toHaveBeenCalled()
+}
+
+export function expectTargetUserLookup(
+    userRepo: Mocked<UserRepository>,
+    targetUserId: string = TEST_TARGET_USER_ID
+): void {
+    expect(userRepo.findById).toHaveBeenCalledWith(targetUserId)
+    expect(userRepo.findById).toHaveBeenCalledOnce()
+}
+
+export function expectAddMemberLookups(
+    repo: Mocked<WorkspaceRepository>,
+    userRepo: Mocked<UserRepository>,
+    userId: string = TEST_USER_ID,
+    targetUserId: string = TEST_TARGET_USER_ID,
+    workspaceId: string = TEST_WORKSPACE_ID
+): void {
+    expectWorkspaceLookup(repo, workspaceId)
+    expect(repo.findMembership).toHaveBeenCalledTimes(2)
+    expect(repo.findMembership).toHaveBeenNthCalledWith(1, userId, workspaceId)
+    expect(repo.findMembership).toHaveBeenNthCalledWith(2, targetUserId, workspaceId)
+    expectTargetUserLookup(userRepo, targetUserId)
+}
