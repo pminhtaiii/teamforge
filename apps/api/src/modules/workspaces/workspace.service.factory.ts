@@ -10,6 +10,7 @@ import type {
     WorkspaceMember
 } from "./workspace.types.js";
 import { AppError } from "../../utils/app-error.js";
+import { isUniqueConstraintViolation } from "../../utils/db-error.js";
 import { requireWorkspacePermission } from "./workspace.authorization.js";
 import type { UserRepository } from "../users/user.repository.interface.js";
 
@@ -80,7 +81,14 @@ export function createWorkspaceService(repo: WorkspaceRepository, userRepo: User
             if (existingMembership !== undefined) {
                 throw new AppError("User is already a workspace member", 409)
             }
-            return await repo.addMember(workspaceId, input)
+            try {
+                return await repo.addMember(workspaceId, input)
+            } catch (error: unknown) {
+                if (isUniqueConstraintViolation(error, "workspace_members_user_id_workspace_id_pk")) {
+                    throw new AppError("User is already a workspace member", 409)
+                }
+                throw error
+            }
         }
     }
 }
