@@ -427,5 +427,21 @@ describe("Workspace HTTP API", () => {
             expectAddMemberLookups(repo, userRepo);
             expectAddMemberCall(repo, addInput)
         });
+
+        it("should return 409 when duplicate membership race conditions occurs", async () => {
+            mockAddMemberRequest(repo, userRepo)
+            const error = {
+                cause: {
+                    code: "23505",
+                    constraint_name: "workspace_members_user_id_workspace_id_pk"
+                }
+            }
+            repo.addMember.mockRejectedValue(error)
+            const response = await authedRequest("post", membersPath, token).send(addInput)
+            expect(response.status).toBe(409)
+            expect(response.body.message).toBe("User is already a workspace member")
+            expectAddMemberLookups(repo, userRepo)
+            expectAddMemberCall(repo,addInput)
+        })
     });
 });

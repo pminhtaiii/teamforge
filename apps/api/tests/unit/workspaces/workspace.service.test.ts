@@ -428,5 +428,19 @@ describe("Workspace Service", () => {
             expectAddMemberLookups(repo, userRepo)
             expectAddMemberCall(repo, input)
         })
+
+        it("should propagate unrelated unique constraint violation", async () => {
+            mockAddMemberRequest(repo, userRepo)
+            const error = {
+                cause: {
+                    code: "23505",
+                    constraint_name: "users_email_unique"
+                }
+            }
+            repo.addMember.mockRejectedValue(error)
+            await expect(service.addMember(workspaceId, userId, input)).rejects.toBe(error)
+            expectAddMemberLookups(repo, userRepo)
+            expectAddMemberCall(repo, input)
+        })
     })
 })
