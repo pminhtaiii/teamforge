@@ -483,10 +483,12 @@ describe("Workspace Repository Integration", () => {
                 await postgresWorkspaceRepository.addMember(workspaceId, input)
                 await expect(postgresWorkspaceRepository.addMember(workspaceId, input)).rejects.toMatchObject({
                     cause: {
-                        code: "23505"
+                        code: "23505",
+                        constraint_name: "workspace_members_user_id_workspace_id_pk"
                     }
                 })
                 const result = await postgresWorkspaceRepository.findMembers(workspaceId)
+                expect(result).toHaveLength(1)
                 expect(result[0]?.userId).toBe(userId)
                 expect(result[0]?.role).toBe("member")
             } finally {
