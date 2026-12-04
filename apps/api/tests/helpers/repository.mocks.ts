@@ -11,7 +11,8 @@ export function createMockWorkspaceRepository(): Mocked<WorkspaceRepository> {
         findMembers: vi.fn(),
         createWithOwner: vi.fn(),
         update: vi.fn(),
-        addMember: vi.fn()
+        addMember: vi.fn(),
+        removeMember: vi.fn()
     }
 }
 
@@ -29,6 +30,6 @@ export function createMockIssueRepository(): Mocked<IssueRepository> {
         findAll: vi.fn(),
         insert: vi.fn(),
         update: vi.fn(),
-        delete: vi.fn()
+        delete: vi.fn(),
     }
 }

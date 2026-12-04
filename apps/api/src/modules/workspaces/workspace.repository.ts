@@ -78,3 +78,15 @@ export async function addWorkspaceMember(workspaceId: string, input: AddWorkspac
     }
     return result[0]
 }
+
+export async function removeWorkspaceMember(workspaceId: string, userId: string): Promise<boolean> {
+    const result = await db.delete(workspaceMembers).where(
+        and(
+            eq(workspaceMembers.workspaceId, workspaceId),
+            eq(workspaceMembers.userId, userId)
+        )
+    ).returning({
+        userId: workspaceMembers.userId
+    })
+    return result.length > 0
+}

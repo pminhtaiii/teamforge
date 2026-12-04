@@ -16,4 +16,5 @@ export interface WorkspaceRepository {
     createWithOwner(input: CreateWorkspaceInput, ownerId: string): Promise<WorkspaceWithRole>;
     update(workspaceId: string, input: UpdateWorkspaceInput): Promise<Workspace | undefined>;
     addMember(workspaceId: string, input: AddWorkspaceMemberInput): Promise<WorkspaceMember>;
+    removeMember(workspaceId: string, userId: string): Promise<boolean>;
 }
