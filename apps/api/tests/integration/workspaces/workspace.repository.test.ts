@@ -11,6 +11,7 @@ import {
     makeDbMembership,
     cleanupDbFixtures
 } from "../../helpers/db.fixtures.js";
+import { isUniqueConstraintViolation } from "../../../src/utils/db-error.js"
 
 afterAll(async () => {
     await client.end()
@@ -493,6 +494,52 @@ describe("Workspace Repository Integration", () => {
                 expect(result[0]?.role).toBe("member")
             } finally {
                 await cleanupDbFixtures({ workspaceIds: [workspaceId], userIds: [userId] })
+            }
+        })
+
+        it("should allow only one concurrent insert for the same workspace membership", async () => {
+            const userId = randomUUID()
+            const workspaceId = randomUUID()
+
+            try {
+                await db.insert(users).values(makeDbUser(userId))
+                await db.insert(workspaces).values(makeDbWorkspace(workspaceId))
+                const input: AddWorkspaceMemberInput = {
+                    userId,
+                    role: "member"
+                }
+                const results = await Promise.allSettled([
+                    postgresWorkspaceRepository.addMember(workspaceId, input),
+                    postgresWorkspaceRepository.addMember(workspaceId, input)
+                ])
+                const fulfilled = results.filter(result => result.status === "fulfilled")
+                const rejected = results.filter(result => result.status === "rejected")
+                
+                expect(fulfilled).toHaveLength(1)
+                expect(rejected).toHaveLength(1)
+
+                const successfulResult = fulfilled[0]
+                const failedResult = rejected[0]
+
+                expect(successfulResult?.value).toMatchObject({
+                    userId,
+                    workspaceId,
+                    role: "member"
+                })
+                expect(isUniqueConstraintViolation(failedResult?.reason, "workspace_members_user_id_workspace_id_pk")).toBe(true)
+
+                const members = await postgresWorkspaceRepository.findMembers(workspaceId)
+
+                expect(members).toHaveLength(1)
+                expect(members[0]).toMatchObject({
+                    userId,
+                    role: "member"
+                })
+            } finally {
+                await cleanupDbFixtures({
+                    workspaceIds: [workspaceId],
+                    userIds: [userId]
+                })
             }
         })
 
