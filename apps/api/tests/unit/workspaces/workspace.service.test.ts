@@ -30,7 +30,8 @@ import {
     expectWorkspaceLookup,
     expectActorLookup,
     expectTargetUserLookup,
-    expectAddMemberLookups
+    expectAddMemberLookups,
+    expectAddMemberCall
 } from "../../helpers/workspace.assertions.js";
 
 describe("Workspace Service", () => {
@@ -410,6 +411,23 @@ describe("Workspace Service", () => {
             expectAddMemberLookups(repo, userRepo)
             expect(repo.addMember).toHaveBeenCalledWith(workspaceId, input)
             expect(repo.addMember).toHaveBeenCalledOnce()
+        })
+
+        it("should handle duplicate workspace membership race condition", async () => {
+            mockAddMemberRequest(repo, userRepo)
+            const error = {
+                cause: {
+                    code: "23505",
+                    constraint_name: "workspace_members_user_id_workspace_id_pk"
+                }
+            }
+            repo.addMember.mockRejectedValue(error)
+            await expect(service.addMember(workspaceId, userId, input)).rejects.toMatchObject({
+                message: "User is already a workspace member",
+                statusCode: 409
+            })
+            expectAddMemberLookups(repo, userRepo)
+            expectAddMemberCall(repo, input)
         })
     })
 })

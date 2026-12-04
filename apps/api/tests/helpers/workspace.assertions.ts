@@ -10,6 +10,7 @@ import {
     TEST_WORKSPACE_ID,
     TEST_TARGET_USER_ID
 } from "./test.constants.js";
+import { AddWorkspaceMemberInput, UpdateWorkspaceInput } from "../../src/modules/workspaces/workspace.types.js";
 
 export function expectWorkspaceLookup(
     repo: Mocked<WorkspaceRepository>,
@@ -64,4 +65,30 @@ export function expectAddMemberLookups(
     expect(repo.findMembership).toHaveBeenNthCalledWith(1, userId, workspaceId)
     expect(repo.findMembership).toHaveBeenNthCalledWith(2, targetUserId, workspaceId)
     expectTargetUserLookup(userRepo, targetUserId)
+}
+
+export function expectAddMemberCall(
+    repo: Mocked<WorkspaceRepository>,
+    input: AddWorkspaceMemberInput,
+    workspaceId: string = TEST_WORKSPACE_ID
+): void {
+    expect(repo.addMember).toHaveBeenCalledWith(workspaceId, input)
+    expect(repo.addMember).toHaveBeenCalledOnce()
+}
+
+export function expectFindMembersCall(
+    repo: Mocked<WorkspaceRepository>,
+    workspaceId: string = TEST_WORKSPACE_ID
+): void {
+    expect(repo.findMembers).toHaveBeenCalledWith(workspaceId)
+    expect(repo.findMembers).toHaveBeenCalledOnce()
+}
+
+export function expectUpdateWorkspaceCall(
+    repo: Mocked<WorkspaceRepository>,
+    input: UpdateWorkspaceInput,
+    workspaceId: string = TEST_WORKSPACE_ID
+): void {
+    expect(repo.update).toHaveBeenCalledWith(workspaceId, input)
+    expect(repo.update).toHaveBeenCalledOnce()
 }

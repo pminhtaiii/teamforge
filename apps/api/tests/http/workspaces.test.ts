@@ -23,7 +23,10 @@ import {
     expectActorLookup,
     expectNoWorkspaceLookup,
     expectTargetUserLookup,
-    expectAddMemberLookups
+    expectAddMemberLookups,
+    expectAddMemberCall,
+    expectFindMembersCall,
+    expectUpdateWorkspaceCall
 } from "../helpers/workspace.assertions.js";
 import { authedRequest } from "../helpers/http.helpers.js";
 
@@ -184,8 +187,7 @@ describe("Workspace HTTP API", () => {
                 createdAt: updatedWorkspace.createdAt.toISOString()
             });
             expectActorLookup(repo);
-            expect(repo.update).toHaveBeenCalledWith(workspaceId, updateInput);
-            expect(repo.update).toHaveBeenCalledOnce();
+            expectUpdateWorkspaceCall(repo, updateInput)
         });
 
         it("should return 403 when member updates workspace", async () => {
@@ -247,8 +249,7 @@ describe("Workspace HTTP API", () => {
             expect(response.status).toBe(500);
             expect(response.body.message).toBe("Internal Server Error");
             expectActorLookup(repo);
-            expect(repo.update).toHaveBeenCalledWith(workspaceId, updateInput);
-            expect(repo.update).toHaveBeenCalledOnce();
+            expectUpdateWorkspaceCall(repo, updateInput)
         });
     });
 
@@ -266,8 +267,7 @@ describe("Workspace HTTP API", () => {
                 }))
             );
             expectActorLookup(repo);
-            expect(repo.findMembers).toHaveBeenCalledWith(workspaceId);
-            expect(repo.findMembers).toHaveBeenCalledOnce();
+            expectFindMembersCall(repo, workspaceId)
         });
 
         it("should return 403 when non-member lists workspace members", async () => {
@@ -312,8 +312,7 @@ describe("Workspace HTTP API", () => {
             expect(response.status).toBe(500);
             expect(response.body.message).toBe("Internal Server Error");
             expectActorLookup(repo);
-            expect(repo.findMembers).toHaveBeenCalledWith(workspaceId);
-            expect(repo.findMembers).toHaveBeenCalledOnce();
+            expectFindMembersCall(repo, workspaceId)
         });
     });
 
@@ -331,8 +330,7 @@ describe("Workspace HTTP API", () => {
                     createdAt: added.createdAt.toISOString()
                 });
                 expectAddMemberLookups(repo, userRepo);
-                expect(repo.addMember).toHaveBeenCalledWith(workspaceId, input);
-                expect(repo.addMember).toHaveBeenCalledOnce();
+                expectAddMemberCall(repo, input)
             }
         );
 
@@ -427,8 +425,7 @@ describe("Workspace HTTP API", () => {
             expect(response.status).toBe(500);
             expect(response.body.message).toBe("Internal Server Error");
             expectAddMemberLookups(repo, userRepo);
-            expect(repo.addMember).toHaveBeenCalledWith(workspaceId, addInput);
-            expect(repo.addMember).toHaveBeenCalledOnce();
+            expectAddMemberCall(repo, addInput)
         });
     });
 });
