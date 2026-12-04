@@ -31,7 +31,8 @@ import {
     expectActorLookup,
     expectTargetUserLookup,
     expectAddMemberLookups,
-    expectAddMemberCall
+    expectAddMemberCall,
+    expectFindAllByUserIdCall
 } from "../../helpers/workspace.assertions.js";
 
 describe("Workspace Service", () => {
@@ -86,8 +87,7 @@ describe("Workspace Service", () => {
             const result = await service.listWorkspaces(userId)
 
             expect(result).toEqual(mockWorkspaces)
-            expect(repo.findAllByUserId).toHaveBeenCalledWith(userId)
-            expect(repo.findAllByUserId).toHaveBeenCalledOnce()
+            expectFindAllByUserIdCall(repo, userId)
         })
 
         it("should return an empty array when user has no workspaces", async () => {
@@ -96,8 +96,7 @@ describe("Workspace Service", () => {
             const result = await service.listWorkspaces(userId)
 
             expect(result).toEqual([])
-            expect(repo.findAllByUserId).toHaveBeenCalledWith(userId)
-            expect(repo.findAllByUserId).toHaveBeenCalledOnce()
+            expectFindAllByUserIdCall(repo, userId)
         })
     })
 

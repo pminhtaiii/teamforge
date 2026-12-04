@@ -92,3 +92,11 @@ export function expectUpdateWorkspaceCall(
     expect(repo.update).toHaveBeenCalledWith(workspaceId, input)
     expect(repo.update).toHaveBeenCalledOnce()
 }
+
+export function expectFindAllByUserIdCall(
+    repo: Mocked<WorkspaceRepository>,
+    userId: string = TEST_USER_ID
+): void {
+    expect(repo.findAllByUserId).toHaveBeenCalledWith(userId)
+    expect(repo.findAllByUserId).toHaveBeenCalledOnce()
+}
