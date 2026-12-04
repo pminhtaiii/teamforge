@@ -3,16 +3,37 @@ import { db } from "../../src/db/client.js";
 import {
     users,
     workspaces,
-    workspaceMembers
+    workspaceMembers,
+    issues
 } from "../../src/db/schema.js";
 import type {
     WorkspaceRole
 } from "../../src/modules/workspaces/workspace.types.js";
+import type {
+    IssueStatus
+} from "../../src/modules/issues/issue.types.js";
 
 type DbFixturesCleanup = {
     workspaceIds?: string[]
-    userIds?: string[]
     workspaceNames?: string[]
+    userIds?: string[]
+    issueIds?: string[]
+}
+
+export function makeDbIssue(
+    id: string,
+    title: string = "Learning Typescript",
+    description: string | null = null,
+    status: IssueStatus = "todo",
+    createdAt?: Date
+): typeof issues.$inferInsert {
+    return {
+        id,
+        title,
+        description,
+        status,
+        ...(createdAt !== undefined ? { createdAt } : {})
+    }
 }
 
 export function makeDbUser(
@@ -60,6 +81,12 @@ export function makeDbMembership(
 export async function cleanupDbFixtures(
     fixtures: DbFixturesCleanup
 ): Promise<void> {
+    if (fixtures.issueIds !== undefined &&
+        fixtures.issueIds.length > 0
+    ) {
+        await db.delete(issues).where(inArray(issues.id, fixtures.issueIds))
+    }
+
     if (fixtures.workspaceIds !== undefined &&
         fixtures.workspaceIds.length > 0
     ) {

@@ -3,6 +3,11 @@ import { client, db } from "../../../src/db/client.js";
 import { insertIssue, findIssueById, findAllIssues, updateIssueInDb, deleteIssueFromDb } from "../../../src/modules/issues/issue.repository.js";
 import { issues } from "../../../src/db/schema.js";
 import { eq } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import {
+    makeDbIssue,
+    cleanupDbFixtures
+} from "../../helpers/db.fixtures.js";
 
 describe("Issue Repository", () => {
     afterAll(async () => {
