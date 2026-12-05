@@ -89,6 +89,13 @@ export function createWorkspaceService(repo: WorkspaceRepository, userRepo: User
                 }
                 throw error
             }
+        },
+
+        async removeMember(workspaceId: string, userId: string, targetUseId: string): Promise<void> {
+            const workspace = await repo.findById(workspaceId)
+            if (workspace === undefined) {
+                throw new AppError("Workspace not found", 404)
+            }
         }
     }
 }
