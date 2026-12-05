@@ -17,7 +17,7 @@ import {
     makeMembership,
     makeMemberDetail
 } from "../helpers/workspace.fixtures.js";
-import { mockActor, mockAddMemberRequest } from "../helpers/workspace.mocks.js";
+import { mockActor, mockAddMemberRequest, mockRemoveMemberRequest } from "../helpers/workspace.mocks.js";
 import {
     expectWorkspaceLookup,
     expectActorLookup,
@@ -26,7 +26,9 @@ import {
     expectAddMemberLookups,
     expectAddMemberCall,
     expectFindMembersCall,
-    expectUpdateWorkspaceCall
+    expectUpdateWorkspaceCall,
+    expectRemoveMemberCall,
+    expectRemoveMemberLookups
 } from "../helpers/workspace.assertions.js";
 import { authedRequest } from "../helpers/http.helpers.js";
 
@@ -48,6 +50,7 @@ describe("Workspace HTTP API", () => {
     const workspacesPath = "/workspaces";
     const workspacePath = `${workspacesPath}/${workspaceId}`;
     const membersPath = `${workspacePath}/members`;
+    const removeMemberPath = `${membersPath}/${targetUserId}`
     const repo = vi.mocked(postgresWorkspaceRepository);
     const userRepo = vi.mocked(postgresUserRepository);
     const updateInput = { name: "New Workspace" };
@@ -444,4 +447,93 @@ describe("Workspace HTTP API", () => {
             expectAddMemberCall(repo,addInput)
         })
     });
+
+    describe("DELETE /workspaces/:id/members/:targetUserId", () => {
+        it.each([
+            ["owner", "member"],
+            ["owner", "admin"],
+            ["admin", "member"]
+        ] as const)(
+            "should return 204 when %s removes %s",
+            async (actorRole, targetRole) => {
+                mockRemoveMemberRequest(repo, actorRole, targetRole)
+                repo.removeMember.mockResolvedValue(true)
+                const response = await authedRequest("delete", removeMemberPath, token)
+                expect(response.status).toBe(204)
+                expect(response.text).toBe("")
+                expectRemoveMemberLookups(repo)
+                expectRemoveMemberCall(repo)
+            }
+        )
+
+        it.each([
+            ["admin", "admin"],
+            ["owner", "owner"],
+            ["admin", "owner"]
+        ] as const)(
+            "should return 403 when %s tries to remove %s",
+            async (actorRole, targetRole) => {
+                mockRemoveMemberRequest(repo, actorRole, targetRole)
+                const response = await authedRequest("delete", removeMemberPath, token)
+                expect(response.status).toBe(403)
+                expect(response.body.message).toBe("Insufficient permissions")
+                expectRemoveMemberLookups(repo)
+                expect(repo.removeMember).not.toHaveBeenCalled()
+            }
+        )
+
+        it.each([
+            ["member", "Insufficient permissions"],
+            [undefined, "Access denied"]
+        ] as const)(
+            "should return 403 when actor role is %s",
+            async (actorRole, message) => {
+                mockActor(repo, actorRole)
+                const response = await authedRequest("delete", removeMemberPath, token)
+                expect(response.status).toBe(403)
+                expect(response.body.message).toBe(message)
+                expectActorLookup(repo)
+                expect(repo.removeMember).not.toHaveBeenCalled()
+            }
+        )
+
+        it("should return 403 when actor tries to remove themselves", async () => {
+            mockActor(repo, "owner")
+            const response = await authedRequest("delete", `${membersPath}/${userId}`, token)
+            expect(response.status).toBe(403)
+            expect(response.body.message).toBe("Cannot remove yourself")
+            expectActorLookup(repo)
+            expect(repo.removeMember).not.toHaveBeenCalled()
+        })
+
+        it("should return 404 when workspace does not exist", async () => {
+            repo.findById.mockResolvedValue(undefined)
+            const response = await authedRequest("delete", removeMemberPath, token)
+            expect(response.status).toBe(404)
+            expect(response.body.message).toBe("Workspace not found")
+            expectWorkspaceLookup(repo)
+            expect(repo.findMembership).not.toHaveBeenCalled()
+            expect(repo.removeMember).not.toHaveBeenCalled()
+        })
+
+        it("should return 404 when target membership does not exist", async () => {
+            mockActor(repo, "owner")
+            repo.findMembership.mockResolvedValueOnce(undefined)
+            const response = await authedRequest("delete", removeMemberPath, token)
+            expect(response.status).toBe(404)
+            expect(response.body.message).toBe("Workspace member not found")
+            expectRemoveMemberLookups(repo)
+            expect(repo.removeMember).not.toHaveBeenCalled()
+        })
+
+        it("should return 404 when membership was concurrently removed", async () => {
+            mockRemoveMemberRequest(repo)
+            repo.removeMember.mockResolvedValue(false)
+            const response = await authedRequest("delete", removeMemberPath, token)
+            expect(response.status).toBe(404)
+            expect(response.body.message).toBe("Workspace member not found")
+            expectRemoveMemberLookups(repo)
+            expectRemoveMemberCall(repo)
+        })
+    })
 });
