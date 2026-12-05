@@ -3,8 +3,10 @@ import {
     createWorkspaceSchema,
     workspaceParamsSchema,
     updateWorkspaceSchema,
-    addWorkspaceMemberSchema
+    addWorkspaceMemberSchema,
+    removeWorkspaceMemberSchema
 } from "../../../src/modules/workspaces/workspace.schema.js";
+import { TEST_TARGET_USER_ID, TEST_WORKSPACE_ID } from "../../helpers/test.constants.js";
 
 describe("createWorkspaceSchema", () => {
     it("should accept a valid workspace name", () => {
@@ -136,5 +138,30 @@ describe("addWorkspaceMemberSchema", () => {
             role: "member"
         })
         expect(result.userId).toBe(userId)
+    })
+})
+
+describe("removeWorkspaceMemberSchema", () => {
+    const validParams = {
+        id: TEST_WORKSPACE_ID,
+        targetUserId: TEST_TARGET_USER_ID
+    }
+
+    it("should accept valid workspace and target user ID", () => {
+        const result = removeWorkspaceMemberSchema.safeParse(validParams)
+        expect(result.success).toBe(true)
+        if (result.success) {
+            expect(result.data).toEqual(validParams)
+        }
+    })
+
+    it.each([
+        { ...validParams, id: "invalid-id" },
+        { ...validParams, targetUserId: "invalid-id" },
+        { targetUserId: TEST_TARGET_USER_ID },
+        { id: TEST_WORKSPACE_ID }
+    ])("should reject invalid params: %j", (params) => {
+        const result = removeWorkspaceMemberSchema.safeParse(params)
+        expect(result.success).toBe(false)
     })
 })

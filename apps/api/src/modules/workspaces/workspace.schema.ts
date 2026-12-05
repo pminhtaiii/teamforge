@@ -16,3 +16,7 @@ export const addWorkspaceMemberSchema = z.object({
     userId: z.string().trim().uuid(),
     role: z.enum(["admin", "member"])
 })
+
+export const removeWorkspaceMemberSchema = workspaceParamsSchema.extend({
+    targetUserId: z.string().uuid()
+})
