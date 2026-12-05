@@ -535,5 +535,35 @@ describe("Workspace HTTP API", () => {
             expectRemoveMemberLookups(repo)
             expectRemoveMemberCall(repo)
         })
+
+        it.each([
+            `/workspaces/invalid-id/members/${targetUserId}`,
+            `${membersPath}/invalid-id`
+        ])("should return 400 for invalid params: %s", async (path) => {
+            const response = await authedRequest("delete", path, token)
+            expect(response.status).toBe(400)
+            expect(response.body.message).toBe("Validation failed")
+            expectNoWorkspaceLookup(repo)
+            expect(repo.removeMember).not.toHaveBeenCalled()
+        })
+
+        it("should return 401 when access token is missing", async () => {
+            const response = await request(app).delete(removeMemberPath)
+            expect(response.status).toBe(401)
+            expect(response.body.message).toBe("Authorization header is missing")
+            expectNoWorkspaceLookup(repo)
+            expect(repo.removeMember).not.toHaveBeenCalled()
+        })
+
+        it("should return 500 when repository fails", async () => {
+            mockRemoveMemberRequest(repo)
+            const error = new Error("Database error")
+            repo.removeMember.mockRejectedValue(error)
+            const response = await authedRequest("delete", removeMemberPath, token)
+            expect(response.status).toBe(500)
+            expect(response.body.message).toBe("Internal Server Error")
+            expectRemoveMemberLookups(repo)
+            expectRemoveMemberCall(repo)
+        })
     })
 });
