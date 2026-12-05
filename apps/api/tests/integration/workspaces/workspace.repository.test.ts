@@ -696,5 +696,24 @@ describe("Workspace Repository Integration", () => {
                 })
             }
         })
+
+        it("should allow only one concurrent removal of the same workspace membership", async () => {
+            const userId = randomUUID()
+            const workspaceId = randomUUID()
+
+            try {
+                await db.insert(users).values(makeDbUser(userId))
+                await db.insert(workspaces).values(makeDbWorkspace(workspaceId))
+                await db.insert(workspaceMembers).values(makeDbMembership(userId, workspaceId, "member"))
+                const results = await Promise.all([
+                    postgresWorkspaceRepository.removeMember(workspaceId, userId),
+                    postgresWorkspaceRepository.removeMember(workspaceId, userId)
+                ])
+                const successful = results.filter(result => result === true)
+                const failed = results.filter(result => result === false)
+                expect(successful).toHaveLength(1)
+                expect(failed).toHaveLength(1)
+            }
+        })
     })
 })
