@@ -24,7 +24,8 @@ import {
 } from "../../helpers/repository.mocks.js";
 import {
     mockActor,
-    mockAddMemberRequest
+    mockAddMemberRequest,
+    mockRemoveMemberRequest
 } from "../../helpers/workspace.mocks.js";
 import {
     expectWorkspaceLookup,
@@ -32,7 +33,10 @@ import {
     expectTargetUserLookup,
     expectAddMemberLookups,
     expectAddMemberCall,
-    expectFindAllByUserIdCall
+    expectFindAllByUserIdCall,
+    expectActorAndTargetLookups,
+    expectRemoveMemberCall,
+    expectRemoveMemberLookups
 } from "../../helpers/workspace.assertions.js";
 
 describe("Workspace Service", () => {
@@ -441,6 +445,81 @@ describe("Workspace Service", () => {
             await expect(service.addMember(workspaceId, userId, input)).rejects.toBe(error)
             expectAddMemberLookups(repo, userRepo)
             expectAddMemberCall(repo, input)
+        })
+    })
+
+    describe("removeMember", () => {
+        it.each([
+            ["owner", "member"],
+            ["owner", "admin"],
+            ["admin", "member"]
+        ] as const)(
+            "should allow %s to remove %s",
+            async (actorRole, targetRole) => {
+                mockRemoveMemberRequest(repo, actorRole, targetRole)
+                repo.removeMember.mockResolvedValue(true)
+                await expect(service.removeMember(workspaceId, userId, targetUserId)).resolves.toBeUndefined()
+                expectRemoveMemberLookups(repo)
+                expectRemoveMemberCall(repo)
+            }
+        )
+
+        it.each([
+            ["admin", "admin"],
+            ["owner", "owner"],
+            ["admin", "owner"]
+        ] as const)(
+            "should reject %s removing %s",
+            async (actorRole, targetRole) => {
+                mockRemoveMemberRequest(repo, actorRole, targetRole)
+                await expect(service.removeMember(workspaceId, userId, targetUserId)).rejects.toMatchObject({
+                    message: "Insufficient permissions",
+                    statusCode: 403
+                })
+                expectRemoveMemberLookups(repo)
+                expect(repo.removeMember).not.toHaveBeenCalled()
+            }
+        )
+
+        it.each([
+            ["member", "Insufficient permissions"],
+            [undefined, "Access denied"]
+        ] as const)(
+            "should reject removal when actor role is %s",
+            async (actorRole, message) => {
+                mockActor(repo, actorRole)
+                await expect(service.removeMember(workspaceId, userId, targetUserId)).rejects.toMatchObject({
+                    message,
+                    statusCode: 403
+                })
+                expectActorLookup(repo)
+                expect(repo.removeMember).not.toHaveBeenCalled()
+            }
+        )
+
+        it("should reject removing yourself from workspace", async () => {
+            mockActor(repo, "owner")
+            await expect(service.removeMember(workspaceId, userId, userId)).rejects.toMatchObject({
+                message: "Cannot remove yourself",
+                statusCode: 403
+            })
+            expectActorLookup(repo)
+            expect(repo.removeMember).not.toHaveBeenCalled()
+        })
+
+        it("should reject removal when workspace does not exist", async () => {
+            repo.findById.mockResolvedValue(undefined)
+            await expect(service.removeMember(workspaceId, userId, targetUserId)).rejects.toMatchObject({
+                message: "Workspace not found",
+                statusCode: 404
+            })
+            expectWorkspaceLookup(repo)
+            expect(repo.findMembership).not.toHaveBeenCalled()
+            expect(repo.removeMember).not.toHaveBeenCalled()
+        })
+
+        it("should reject removal when target membership does not exist", async () => {
+            
         })
     })
 })
