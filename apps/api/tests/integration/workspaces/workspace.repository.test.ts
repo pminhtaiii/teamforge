@@ -587,4 +587,114 @@ describe("Workspace Repository Integration", () => {
             }
         })
     })
+
+    describe("removeMember", () => {
+        it("should remove an existing workspace membership", async () => {
+            const userId = randomUUID()
+            const workspaceId = randomUUID()
+            
+            try {
+                await db.insert(users).values(makeDbUser(userId))
+                await db.insert(workspaces).values(makeDbWorkspace(workspaceId))
+                await db.insert(workspaceMembers).values(makeDbMembership(userId, workspaceId, "member"))
+                const result = await postgresWorkspaceRepository.removeMember(workspaceId, userId)
+                expect(result).toBe(true)
+                const membership = await postgresWorkspaceRepository.findMembership(userId, workspaceId)
+                expect(membership).toBeUndefined()
+            } finally {
+                await cleanupDbFixtures({
+                    workspaceIds: [workspaceId],
+                    userIds: [userId]
+                })
+            }
+        })
+
+        it("should return false when workspace membership does not exist", async () => {
+            const userId = randomUUID()
+            const workspaceId = randomUUID()
+
+            try {
+                await db.insert(users).values(makeDbUser(userId))
+                await db.insert(workspaces).values(makeDbWorkspace(workspaceId))
+                await expect(postgresWorkspaceRepository.removeMember(workspaceId, userId)).resolves.toBe(false)
+            } finally {
+                await cleanupDbFixtures({
+                    workspaceIds: [workspaceId],
+                    userIds: [userId]
+                })
+            }
+        })
+
+        it("should return false when removing the same membership twice", async () => {
+            const userId = randomUUID()
+            const workspaceId = randomUUID()
+
+            try {
+                await db.insert(users).values(makeDbUser(userId))
+                await db.insert(workspaces).values(makeDbWorkspace(workspaceId))
+                await db.insert(workspaceMembers).values(makeDbMembership(userId, workspaceId, "member"))
+                const result1 = await postgresWorkspaceRepository.removeMember(workspaceId, userId)
+                expect(result1).toBe(true)
+                const result2 = await postgresWorkspaceRepository.removeMember(workspaceId, userId)
+                expect(result2).toBe(false)
+            } finally {
+                await cleanupDbFixtures({
+                    workspaceIds: [workspaceId],
+                    userIds: [userId]
+                })
+            }
+        })
+
+        it("should preserve memberships in other workspaces when removing a member", async () => {
+            const userId = randomUUID()
+            const workspaceId = randomUUID()
+            const secondWorkspaceId = randomUUID()
+
+            try {
+                await db.insert(users).values(makeDbUser(userId))
+                await db.insert(workspaces).values([
+                    makeDbWorkspace(workspaceId),
+                    makeDbWorkspace(secondWorkspaceId)
+                ])
+                await db.insert(workspaceMembers).values([
+                    makeDbMembership(userId, workspaceId, "member"),
+                    makeDbMembership(userId, secondWorkspaceId, "admin")
+                ])
+                const result = await postgresWorkspaceRepository.removeMember(workspaceId, userId)
+                expect(result).toBe(true)
+                await expect(postgresWorkspaceRepository.findMembership(userId, workspaceId)).resolves.toBeUndefined()
+                await expect(postgresWorkspaceRepository.findMembership(userId, secondWorkspaceId)).resolves.toMatchObject({
+                    userId,
+                    workspaceId: secondWorkspaceId,
+                    role: "admin"
+                })
+            } finally {
+                await cleanupDbFixtures({
+                    workspaceIds: [workspaceId, secondWorkspaceId],
+                    userIds: [userId]
+                })
+            }
+        })
+
+        it("should preserve the user when removing a workspace membership", async () => {
+            const userId = randomUUID()
+            const workspaceId = randomUUID()
+
+            try {
+                await db.insert(users).values(makeDbUser(userId))
+                await db.insert(workspaces).values(makeDbWorkspace(workspaceId))
+                await db.insert(workspaceMembers).values(makeDbMembership(userId, workspaceId, "member"))
+                const result = await postgresWorkspaceRepository.removeMember(workspaceId, userId)
+                expect(result).toBe(true)
+                const resultUsers = await db.select().from(users).where(eq(users.id, userId))
+                expect(resultUsers).toHaveLength(1)
+                expect(resultUsers[0]?.id).toBe(userId)
+            } finally {
+                await cleanupDbFixtures({
+                    workspaceIds: [workspaceId],
+                    userIds: [userId]
+                })
+            }
+        })
+    })
 })
