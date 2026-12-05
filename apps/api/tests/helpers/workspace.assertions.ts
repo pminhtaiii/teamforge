@@ -53,9 +53,8 @@ export function expectTargetUserLookup(
     expect(userRepo.findById).toHaveBeenCalledOnce()
 }
 
-export function expectAddMemberLookups(
+export function expectActorAndTargetLookups(
     repo: Mocked<WorkspaceRepository>,
-    userRepo: Mocked<UserRepository>,
     userId: string = TEST_USER_ID,
     targetUserId: string = TEST_TARGET_USER_ID,
     workspaceId: string = TEST_WORKSPACE_ID
@@ -64,6 +63,16 @@ export function expectAddMemberLookups(
     expect(repo.findMembership).toHaveBeenCalledTimes(2)
     expect(repo.findMembership).toHaveBeenNthCalledWith(1, userId, workspaceId)
     expect(repo.findMembership).toHaveBeenNthCalledWith(2, targetUserId, workspaceId)
+}
+
+export function expectAddMemberLookups(
+    repo: Mocked<WorkspaceRepository>,
+    userRepo: Mocked<UserRepository>,
+    userId: string = TEST_USER_ID,
+    targetUserId: string = TEST_TARGET_USER_ID,
+    workspaceId: string = TEST_WORKSPACE_ID
+): void {
+    expectActorAndTargetLookups(repo, userId, targetUserId, workspaceId)
     expectTargetUserLookup(userRepo, targetUserId)
 }
 
@@ -99,4 +108,22 @@ export function expectFindAllByUserIdCall(
 ): void {
     expect(repo.findAllByUserId).toHaveBeenCalledWith(userId)
     expect(repo.findAllByUserId).toHaveBeenCalledOnce()
+}
+
+export function expectRemoveMemberLookups(
+    repo: Mocked<WorkspaceRepository>,
+    userId: string = TEST_USER_ID,
+    targetUserId: string = TEST_TARGET_USER_ID,
+    workspaceId: string = TEST_WORKSPACE_ID
+): void {
+    expectActorAndTargetLookups(repo, userId, targetUserId, workspaceId)
+}
+
+export function expectRemoveMemberCall(
+    repo: Mocked<WorkspaceRepository>,
+    targetUserId: string = TEST_TARGET_USER_ID,
+    workspaceId: string = TEST_WORKSPACE_ID
+): void {
+    expect(repo.removeMember).toHaveBeenCalledWith(workspaceId, targetUserId)
+    expect(repo.removeMember).toHaveBeenCalledOnce()
 }

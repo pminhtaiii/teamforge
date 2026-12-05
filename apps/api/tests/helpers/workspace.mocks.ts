@@ -9,7 +9,7 @@ import {
     makeWorkspace,
     makeMembership
 } from "./workspace.fixtures.js";
-import { TEST_USER_ID } from "./test.constants.js";
+import { TEST_TARGET_USER_ID, TEST_USER_ID } from "./test.constants.js";
 import { UserRepository } from "../../src/modules/users/user.repository.interface.js";
 import { makeTargetUser } from "./user.fixtures.js";
 
@@ -32,4 +32,13 @@ export function mockAddMemberRequest(
     mockActor(repo, role)
     userRepo.findById.mockResolvedValue(makeTargetUser())
     repo.findMembership.mockResolvedValueOnce(existingMembership)
+}
+
+export function mockRemoveMemberRequest(
+    repo: Mocked<WorkspaceRepository>,
+    actorRole: "owner" | "admin" = "owner",
+    targetRole: WorkspaceRole = "member"
+): void {
+    mockActor(repo, actorRole)
+    repo.findMembership.mockResolvedValueOnce(makeMembership(targetRole, TEST_TARGET_USER_ID))
 }
