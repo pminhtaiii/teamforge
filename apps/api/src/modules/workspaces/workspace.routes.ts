@@ -8,7 +8,8 @@ import {
     createWorkspaceSchema,
     workspaceParamsSchema, 
     updateWorkspaceSchema,
-    addWorkspaceMemberSchema
+    addWorkspaceMemberSchema,
+    removeWorkspaceMemberSchema
 } from "./workspace.schema.js";
 
 export const workspaceRouter = Router()
@@ -123,4 +124,20 @@ workspaceRouter.patch("/:id", async (req, res) => {
         parsedBody.data
     )
     return res.status(200).json(result)
+})
+
+workspaceRouter.delete("/:id/members/:targetUserId", async (req, res) => {
+    const userId = req.userId
+    if (userId === undefined) {
+        throw new AppError("Unauthorized", 401)
+    }
+    const parsed = removeWorkspaceMemberSchema.safeParse(req.params)
+    if (!parsed.success) {
+        return res.status(400).json({
+            message: "Validation failed",
+            errors: parsed.error.issues
+        })
+    }
+    await workspaceService.removeMember(parsed.data.id, userId, parsed.data.targetUserId)
+    return res.status(204).send()
 })
