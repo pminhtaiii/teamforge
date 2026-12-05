@@ -102,12 +102,12 @@ export function createWorkspaceService(repo: WorkspaceRepository, userRepo: User
             }
             const targetMembership = await repo.findMembership(targetUserId, workspaceId)
             if (targetMembership === undefined) {
-                throw new AppError("Workerspace member not found", 404)
+                throw new AppError("Workspace member not found", 404)
             }
-            if (targetMembership.role === "admin" && membership.role === "admin") {
+            if (targetMembership.role === "owner" || (membership.role === "admin" && targetMembership.role === "admin")) {
                 throw new AppError("Insufficient permissions", 403)
             }
-            const removed = await repo.removeMember(workspaceId, userId)
+            const removed = await repo.removeMember(workspaceId, targetUserId)
             if (!removed) {
                 throw new AppError("Workspace member not found", 404)
             }

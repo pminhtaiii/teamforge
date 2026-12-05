@@ -519,7 +519,34 @@ describe("Workspace Service", () => {
         })
 
         it("should reject removal when target membership does not exist", async () => {
-            
+            mockActor(repo, "owner")
+            repo.findMembership.mockResolvedValueOnce(undefined)
+            await expect(service.removeMember(workspaceId, userId, targetUserId)).rejects.toMatchObject({
+                message: "Workspace member not found",
+                statusCode: 404
+            })
+            expectRemoveMemberLookups(repo)
+            expect(repo.removeMember).not.toHaveBeenCalled()
+        })
+
+        it("should reject removal when membership was concurrently removed", async () => {
+            mockRemoveMemberRequest(repo)
+            repo.removeMember.mockResolvedValue(false)
+            await expect(service.removeMember(workspaceId, userId, targetUserId)).rejects.toMatchObject({
+                message: "Workspace member not found",
+                statusCode: 404
+            })
+            expectRemoveMemberLookups(repo)
+            expectRemoveMemberCall(repo)
+        })
+
+        it("should propagate repository error when removing a workspace member", async () => {
+            mockRemoveMemberRequest(repo)
+            const error = new Error("Database error")
+            repo.removeMember.mockRejectedValue(error)
+            await expect(service.removeMember(workspaceId, userId, targetUserId)).rejects.toBe(error)
+            expectRemoveMemberLookups(repo)
+            expectRemoveMemberCall(repo)
         })
     })
 })
